@@ -18,14 +18,9 @@ def proof():
     return SimpleUploadedFile("proof.pdf", b"%PDF-1.4 test", content_type="application/pdf")
 
 
-def photo():
-    import io
-
-    from PIL import Image
-
-    buf = io.BytesIO()
-    Image.new("RGB", (10, 10), "white").save(buf, "PNG")
-    return SimpleUploadedFile("photo.png", buf.getvalue(), content_type="image/png")
+def docs():
+    """The three registration documents."""
+    return {"aadhaar_card": proof(), "tenth_marksheet": proof(), "twelfth_marksheet": proof()}
 
 
 class BaseCase(TestCase):
@@ -165,16 +160,17 @@ class QuotaAndRulesTests(BaseCase):
         cr.approve()
         self.kavya.refresh_from_db()
         self.assertEqual(self.kavya.name, "Kavya Rani")
-        cr2 = ChangeRequest.objects.create(voter=self.kavya, kind="constituency", new_constituency=self.che_c)
+        cr2 = ChangeRequest.objects.create(voter=self.kavya, kind="address", new_value="New street", proof=proof())
         cr2.approve()
         self.kavya.refresh_from_db()
-        self.assertEqual(self.kavya.constituency, self.che_c)
+        self.assertEqual(self.kavya.address, "New street")
 
     def test_constituency_change_is_not_offered(self):
         form = ChangeRequestForm({"kind": "constituency"}, voter=self.kavya)
         self.assertFalse(form.is_valid())
         self.assertIn("kind", form.errors)
         self.assertNotIn("new_constituency", form.fields)
+        self.assertFalse(hasattr(ChangeRequest, "new_constituency"))
 
     def test_address_change_needs_proof(self):
         form = ChangeRequestForm({"kind": "address", "new_value": "New street"}, voter=self.kavya)
@@ -199,14 +195,12 @@ class PageTests(BaseCase):
 
     def test_register_and_dashboard(self):
         resp = self.client.post(reverse("register"), {
-            "voter_id": "newv1", "name": "New Voter", "phone": "9000000000", "email": "new1@example.com", "address": "somewhere",
-            "constituency": self.mad_c.pk, "password1": "pw12345", "password2": "pw12345",
-            "date_of_birth": "2000-01-01", "age_proof": proof(),
-            "gender": "F", "relation_type": "father", "relative_name": "R", "age_proof_type": "marksheet",
-            "address_proof_type": "bill", "address_proof": proof(), "photo": photo(), "declaration": "on",
+            "name": "New Voter", "phone": "9000000000", "email": "new1@example.com", "address": "somewhere",
+            "password1": "pw12345", "password2": "pw12345", "gender": "F",
+            "date_of_birth": "2000-01-01", "declaration": "on", **docs(),
         })
         self.assertRedirects(resp, reverse("dashboard"))
-        self.assertTrue(Voter.objects.filter(voter_id="NEWV1", rfid_uid__isnull=True).exists())
+        self.assertTrue(Voter.objects.filter(user__email="new1@example.com", rfid_uid__isnull=True).exists())
         self.assertContains(self.client.get(reverse("dashboard")), "Not mapped yet")
         self.assertContains(self.client.get(reverse("dashboard")), "Registration pending")
 
@@ -215,7 +209,11 @@ class PageTests(BaseCase):
         for name in ("dashboard", "change_request_new", "complaint_new", "temp_request_new"):
             self.assertEqual(self.client.get(reverse(name)).status_code, 200, name)
         self.assertNotEqual(self.client.get(reverse("control_room")).status_code, 200)   # not staff
-        staff = User.objects.create_user("boss", password="pw", is_staff=True)
+        from django.contrib.auth.models import Group
+        staff = User.objects.create_user("boss", password="pw")
+        staff.groups.add(Group.objects.get_or_create(name="ControlRoomAdmin")[0])
+        self.election.vote_date = timezone.localdate() - timedelta(days=1)
+        self.election.save()
         self.client.force_login(staff)
         self.post("api_vote", self.mad_booth, uid="AA02", candidate_no=1)
         resp = self.client.get(reverse("control_room"))
@@ -226,11 +224,9 @@ class PageTests(BaseCase):
 class AgeVerificationTests(BaseCase):
     def reg_data(self, dob):
         return {
-            "voter_id": "NEWV2", "name": "N", "phone": "9000000001", "email": "n2@example.com", "address": "a",
-            "constituency": self.mad_c.pk, "date_of_birth": dob,
-            "password1": "pw12345", "password2": "pw12345", "age_proof": proof(),
-            "gender": "F", "relation_type": "father", "relative_name": "R", "age_proof_type": "marksheet",
-            "address_proof_type": "bill", "address_proof": proof(), "photo": photo(), "declaration": "on",
+            "name": "N", "phone": "9000000001", "email": "n2@example.com", "address": "a",
+            "date_of_birth": dob, "password1": "pw12345", "password2": "pw12345",
+            "gender": "F", "declaration": "on", **docs(),
         }
 
     def test_approval_sends_email(self):
@@ -238,8 +234,13 @@ class AgeVerificationTests(BaseCase):
 
         dob = (timezone.localdate() - timedelta(days=365 * 25)).isoformat()
         self.client.post(reverse("register"), self.reg_data(dob))
-        voter = Voter.objects.get(voter_id="NEWV2")
+        voter = Voter.objects.get(user__email="n2@example.com")
         self.assertEqual(voter.user.email, "n2@example.com")
+        self.assertIsNone(voter.constituency)
+        with self.assertRaises(ValueError):          # the administrator must set the constituency first
+            voter.approve_registration()
+        voter.constituency = self.mad_c
+        voter.save()
         with self.captureOnCommitCallbacks(execute=True):
             voter.approve_registration()
         self.assertEqual(len(mail.outbox), 1)
@@ -250,19 +251,21 @@ class AgeVerificationTests(BaseCase):
         dob = (timezone.localdate() - timedelta(days=365 * 16)).isoformat()
         resp = self.client.post(reverse("register"), self.reg_data(dob))
         self.assertEqual(resp.status_code, 200)           # form shown again with an error
-        self.assertFalse(Voter.objects.filter(voter_id="NEWV2").exists())
+        self.assertFalse(Voter.objects.filter(user__email="n2@example.com").exists())
 
     def test_pending_voter_denied_at_booth_until_admin_approves(self):
         dob = (timezone.localdate() - timedelta(days=365 * 25)).isoformat()
         resp = self.client.post(reverse("register"), self.reg_data(dob))
         self.assertRedirects(resp, reverse("dashboard"))
-        voter = Voter.objects.get(voter_id="NEWV2")
+        voter = Voter.objects.get(user__email="n2@example.com")
         self.assertEqual(voter.registration_status, "pending")
         voter.rfid_uid = "NN01"
         voter.save()
         self.assertEqual(self.post("api_scan", self.mad_booth, uid="NN01").json()["code"], "NOT_APPROVED")
         # a pending voter cannot send outstation requests either
         self.assertRedirects(self.client.get(reverse("temp_request_new")), reverse("dashboard"))
+        voter.constituency = self.mad_c          # the administrator sets it from the Aadhaar address
+        voter.save()
         voter.approve_registration()
         self.assertTrue(self.post("api_scan", self.mad_booth, uid="NN01").json()["ok"])
 
@@ -290,37 +293,51 @@ class AgeVerificationTests(BaseCase):
 class RegistrationDocumentTests(BaseCase):
     def reg_data(self, **extra):
         data = {
-            "voter_id": "NEWV3", "name": "N", "phone": "9000000002", "email": "n3@example.com",
-            "address": "a", "constituency": self.mad_c.pk, "date_of_birth": "2000-01-01",
-            "password1": "pw12345", "password2": "pw12345",
-            "age_proof": proof(),
-            "gender": "F", "relation_type": "father", "relative_name": "R", "age_proof_type": "marksheet",
-            "address_proof_type": "bill", "address_proof": proof(), "photo": photo(), "declaration": "on",
+            "name": "N", "phone": "9000000002", "email": "n3@example.com",
+            "address": "a", "date_of_birth": "2000-01-01", "gender": "F",
+            "password1": "pw12345", "password2": "pw12345", "declaration": "on", **docs(),
         }
         data.update(extra)
         return data
 
-    def test_registration_needs_address_proof_and_photo(self):
-        for missing in ("address_proof", "photo", "declaration"):
+    def test_registration_needs_the_three_documents(self):
+        for missing in ("aadhaar_card", "tenth_marksheet", "twelfth_marksheet", "declaration"):
             data = self.reg_data()
             del data[missing]
             resp = self.client.post(reverse("register"), data)
             self.assertEqual(resp.status_code, 200, missing)
-            self.assertFalse(Voter.objects.filter(voter_id="NEWV3").exists(), missing)
-        data = self.reg_data()
-        del data["age_proof"]
-        resp = self.client.post(reverse("register"), data)
-        self.assertEqual(resp.status_code, 200)
-        self.assertFalse(Voter.objects.filter(voter_id="NEWV3").exists())
+            self.assertFalse(Voter.objects.filter(user__email="n3@example.com").exists(), missing)
 
-    def test_documents_and_photo_are_stored(self):
+    def test_voter_id_is_generated_by_the_system(self):
+        form = self.client.get(reverse("register")).context["form"]
+        self.assertNotIn("voter_id", form.fields)
+        self.client.post(reverse("register"), self.reg_data())
+        voter = Voter.objects.get(user__email="n3@example.com")
+        self.assertRegex(voter.voter_id, r"^[A-Z]{3}\d{7}$")
+        self.assertEqual(voter.user.username, voter.voter_id)
+        self.assertContains(self.client.get(reverse("dashboard")), voter.voter_id)
+        # a second voter gets a different ID
+        self.client.logout()
+        self.client.post(reverse("register"), self.reg_data(email="n4@example.com", phone="9000000009"))
+        other = Voter.objects.get(user__email="n4@example.com")
+        self.assertNotEqual(other.voter_id, voter.voter_id)
+
+    def test_registration_has_no_constituency_or_other_proof_fields(self):
+        form = self.client.get(reverse("register")).context["form"]
+        for name in ("constituency", "age_proof", "age_proof_type", "address_proof", "address_proof_type",
+                     "relative_name", "photo"):
+            self.assertNotIn(name, form.fields)
+
+    def test_documents_are_stored(self):
         resp = self.client.post(reverse("register"), self.reg_data())
         self.assertRedirects(resp, reverse("dashboard"))
-        voter = Voter.objects.get(voter_id="NEWV3")
-        self.assertTrue(voter.age_proof)
-        self.assertTrue(voter.address_proof)
-        self.assertTrue(voter.photo)
-        self.assertFalse(voter.aadhaar_proof)   # Aadhaar is optional
+        voter = Voter.objects.get(user__email="n3@example.com")
+        self.assertTrue(voter.aadhaar_card)
+        self.assertTrue(voter.tenth_marksheet)
+        self.assertTrue(voter.twelfth_marksheet)
+        self.assertEqual(voter.registration_status, "pending")
+        self.assertIsNone(voter.constituency)
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)   # dashboard works without a constituency
 
 
 class BoothPerConstituencyTests(BaseCase):
@@ -377,6 +394,10 @@ class BoothPerConstituencyTests(BaseCase):
             {"kind": "booth", "new_booth": self.b2.pk, "new_value": "Ill health, B2 is nearer"}, voter=self.kavya
         )
         self.assertTrue(ok.is_valid(), ok.errors)
+        saved = ok.save()
+        self.assertEqual(saved.old_booth, self.kavya.booth)     # "Old booth" is recorded
+        self.assertEqual(saved.status, "pending")
+        saved.delete()
         # after approval only the new booth works
         cr = ChangeRequest.objects.create(
             voter=self.kavya, kind="booth", new_booth=self.b2, new_value="Ill health"
@@ -387,16 +408,37 @@ class BoothPerConstituencyTests(BaseCase):
         self.assertTrue(self.post("api_scan", self.b2, uid="AA02").json()["ok"])
         self.assertEqual(self.post("api_scan", self.b1, uid="AA02").json()["code"], "WRONG_BOOTH")
 
+    def test_booth_page_and_profile_page_are_different(self):
+        self.client.login(username="V2", password="pw12345")
+        booth_page = self.client.get(reverse("change_request_new") + "?kind=booth").context["form"]
+        self.assertNotIn("kind", booth_page.fields)
+        self.assertIn("new_booth", booth_page.fields)
+        self.assertEqual(set(booth_page.fields["new_booth"].queryset), {self.b2})
+        profile_page = self.client.get(reverse("change_request_new") + "?kind=profile").context["form"]
+        self.assertNotIn("new_booth", profile_page.fields)
+        self.assertEqual([c[0] for c in profile_page.fields["kind"].choices], ["", "name", "address"])
+        # posting the booth page creates a booth request with the old booth recorded
+        resp = self.client.post(
+            reverse("change_request_new") + "?kind=booth", {"new_booth": self.b2.pk, "new_value": "Ill health"}
+        )
+        self.assertRedirects(resp, reverse("dashboard"))
+        cr = ChangeRequest.objects.get(voter=self.kavya)
+        self.assertEqual((cr.kind, cr.old_booth, cr.new_booth), ("booth", self.b1, self.b2))
+
     def test_booth_of_another_constituency_cannot_be_approved(self):
         cr = ChangeRequest.objects.create(voter=self.kavya, kind="booth", new_booth=self.e1, new_value="x")
         with self.assertRaises(ValueError):
             cr.approve()
 
-    def test_constituency_change_gives_booth_of_new_constituency(self):
-        cr = ChangeRequest.objects.create(voter=self.kavya, kind="constituency", new_constituency=self.mad_east)
-        cr.approve()
-        self.kavya.refresh_from_db()
-        self.assertEqual(self.kavya.booth, self.e1)
+    def test_dashboard_shows_booth_change_requests(self):
+        ChangeRequest.objects.create(
+            voter=self.kavya, kind="booth", old_booth=self.b1, new_booth=self.b2, new_value="Ill health"
+        )
+        self.client.login(username="V2", password="pw12345")
+        resp = self.client.get(reverse("dashboard"))
+        self.assertContains(resp, "Booth change request")
+        self.assertContains(resp, "MC B2")
+        self.assertContains(resp, "Ill health")
 
     def test_registration_approval_assigns_first_booth(self):
         user = User.objects.create_user("NEWV4", password="pw12345")

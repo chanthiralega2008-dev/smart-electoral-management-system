@@ -1,9 +1,21 @@
 {% extends "voting/base.html" %}
 {% block title %}Login{% endblock %}
 {% block content %}
-<div class="row justify-content-center"><div class="col-md-5">
-  <div class="card"><div class="card-header">Voter / administrator login</div>
-  <div class="card-body">
+<div class="auth-wrap"><div class="row g-0">
+  <div class="col-md-5">
+    <div class="auth-side">
+      <h2>Voter portal</h2>
+      <div class="ta">வாக்காளர் உள்நுழைவு</div>
+      <ul>
+        <li>Use your system Voter ID as username</li>
+        <li>Track registration and requests</li>
+        <li>Apply for booth change or outstation voting</li>
+      </ul>
+    </div>
+  </div>
+  <div class="col-md-7">
+  <div class="card auth-card"><div class="card-header">Voter / administrator login</div>
+  <div class="card-body p-4">
     <form method="post">{% csrf_token %}
       {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
       {% for field in form %}
@@ -15,5 +27,6 @@
     </form>
     <p class="text-center mt-3 mb-0">New voter? <a href="{% url 'register' %}">Register here</a></p>
   </div></div>
+  </div>
 </div></div>
 {% endblock %}

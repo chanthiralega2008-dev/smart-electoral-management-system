@@ -1,0 +1,7 @@
+{% extends "admin/index.html" %}
+{% block content %}
+<div style="margin-bottom:22px">
+  <a href="{% url 'booth_turnout' %}" style="display:inline-block;background:#a0592b;color:#fff;border-radius:999px;padding:11px 24px;font-weight:600;text-decoration:none">&#9679; Live booth turnout (Male / Female)</a>
+</div>
+{{ block.super }}
+{% endblock %}

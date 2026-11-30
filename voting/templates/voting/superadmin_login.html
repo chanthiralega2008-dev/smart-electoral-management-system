@@ -1,0 +1,34 @@
+{% extends "voting/base.html" %}
+{% block title %}Super admin login{% endblock %}
+{% block content %}
+<div class="auth-wrap"><div class="row g-0">
+  <div class="col-md-5">
+    <div class="auth-side">
+      <h2>Control room</h2>
+      <div class="ta">சூப்பர் அட்மின் உள்நுழைவு</div>
+      <ul>
+        <li>Only the super admin can open the control room</li>
+        <li>Login opens only on the day after the election</li>
+        <li>Counts are by candidate and constituency; votes are never linked to a voter</li>
+      </ul>
+    </div>
+  </div>
+  <div class="col-md-7">
+  <div class="card auth-card"><div class="card-header">Super admin login</div>
+  <div class="card-body p-4">
+    {% if open_now %}
+      <div class="alert alert-success py-2"><i class="bi bi-unlock"></i> Control room login is open today.</div>
+    {% else %}
+      <div class="alert alert-warning py-2"><i class="bi bi-lock"></i> Login is closed.
+        {% if opens_on %}It opens on <strong>{{ opens_on|date:"d M Y" }}</strong> (the day after the election).{% else %}It opens on the day after the election.{% endif %}</div>
+    {% endif %}
+    <form method="post">{% csrf_token %}
+      {% for field in form %}
+        <div class="mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}</div>
+      {% endfor %}
+      <button class="btn btn-primary w-100" {% if not open_now %}disabled{% endif %}>Login to control room</button>
+    </form>
+  </div></div>
+  </div>
+</div></div>
+{% endblock %}

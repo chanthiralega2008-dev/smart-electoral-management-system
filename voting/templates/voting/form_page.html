@@ -1,7 +1,11 @@
 {% extends "voting/base.html" %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-<div class="row justify-content-center"><div class="col-lg-6">
+{% if form.fields.declaration and form.fields.password1 %}
+{% include "voting/_register_wizard.html" %}
+{% else %}
+<div class="row justify-content-center"><div class="col-lg-7">
+  <div class="page-head"><h1>{{ title }}</h1></div>
   <div class="card"><div class="card-header">{{ title }}</div>
   <div class="card-body">
     {% if help %}<div class="alert alert-info">{{ help }}</div>{% endif %}
@@ -20,4 +24,5 @@
     </form>
   </div></div>
 </div></div>
+{% endif %}
 {% endblock %}

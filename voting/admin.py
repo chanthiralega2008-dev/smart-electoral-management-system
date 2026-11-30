@@ -57,7 +57,7 @@ class BoothAdmin(admin.ModelAdmin):
 class VoterAdmin(admin.ModelAdmin):
     list_display = [
         "voter_id", "name", "phone", "constituency", "booth", "date_of_birth", "age_on_election",
-        "age_proof_link", "address_proof_link", "photo_link", "aadhaar_link", "registration_status", "rfid_uid",
+        "aadhaar_link", "tenth_link", "twelfth_link", "registration_status", "rfid_uid",
     ]
     list_filter = ["registration_status", "constituency__district", "constituency"]
     search_fields = ["voter_id", "name", "phone", "rfid_uid"]
@@ -70,31 +70,22 @@ class VoterAdmin(admin.ModelAdmin):
         age = obj.age_on(day)
         return "-" if age is None else age
 
+    def _link(self, f, text):
+        return format_html('<a href="{}" target="_blank">{}</a>', f.url, text) if f else "-"
+
     @admin.display(description="Aadhaar")
     def aadhaar_link(self, obj):
-        if obj.aadhaar_proof:
-            return format_html('<a href="{}" target="_blank">View Aadhaar</a>', obj.aadhaar_proof.url)
-        return "-"
+        return self._link(obj.aadhaar_card, "View")
 
-    @admin.display(description="Age proof")
-    def age_proof_link(self, obj):
-        if obj.age_proof:
-            return format_html('<a href="{}" target="_blank">{}</a>', obj.age_proof.url, obj.get_age_proof_type_display() or "View")
-        return "-"
+    @admin.display(description="10th")
+    def tenth_link(self, obj):
+        return self._link(obj.tenth_marksheet, "View")
 
-    @admin.display(description="Address proof")
-    def address_proof_link(self, obj):
-        if obj.address_proof:
-            return format_html('<a href="{}" target="_blank">{}</a>', obj.address_proof.url, obj.get_address_proof_type_display() or "View")
-        return "-"
+    @admin.display(description="12th")
+    def twelfth_link(self, obj):
+        return self._link(obj.twelfth_marksheet, "View")
 
-    @admin.display(description="Photo")
-    def photo_link(self, obj):
-        if obj.photo:
-            return format_html('<a href="{}" target="_blank">View photo</a>', obj.photo.url)
-        return "-"
-
-    @admin.action(description="Approve registration (age proof checked, 18+)")
+    @admin.action(description="Approve registration (documents checked, 18+, constituency set)")
     def approve_registrations(self, request, queryset):
         done = 0
         for voter in queryset.exclude(registration_status="approved"):
@@ -143,10 +134,10 @@ class _DecisionAdmin(admin.ModelAdmin):
 
 @admin.register(ChangeRequest)
 class ChangeRequestAdmin(_DecisionAdmin):
-    list_display = ["voter", "kind", "new_value", "new_constituency", "new_booth", "proof_link", "status", "created_at"]
+    list_display = ["voter", "kind", "old_booth", "new_booth", "new_value", "proof_link", "status", "created_at"]
     list_filter = ["status", "kind"]
     search_fields = ["voter__voter_id", "voter__name"]
-    readonly_fields = ["voter", "kind", "new_value", "new_constituency", "new_booth", "proof", "created_at", "decided_at"]
+    readonly_fields = ["voter", "kind", "new_value", "old_booth", "new_booth", "proof", "created_at", "decided_at"]
 
     @admin.display(description="Proof")
     def proof_link(self, obj):
@@ -211,16 +202,3 @@ class VoteLogAdmin(admin.ModelAdmin):
     def has_change_permission(self, request, obj=None):
         return False
 
-
-@admin.register(Vote)
-class VoteAdmin(admin.ModelAdmin):
-    """Anonymous ballots. Read-only."""
-
-    list_display = ["id", "election", "constituency", "candidate", "booth", "outstation", "cast_at"]
-    list_filter = ["election", "constituency", "outstation"]
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False

@@ -1,0 +1,113 @@
+<style>
+  .rw-wrap{max-width:760px;margin:1rem auto 2rem}
+  .rw-card{background:#fff;border:1px solid var(--line);border-radius:28px;box-shadow:0 20px 50px rgba(43,29,20,.12);padding:1.6rem 2rem 2rem}
+  .rw-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;font-size:.9rem;color:var(--muted)}
+  .rw-top a{color:var(--terra);font-weight:700;text-decoration:none}
+  .rw-title{font-family:"Oswald",sans-serif;text-transform:uppercase;text-align:center;font-size:1.7rem;margin:.2rem 0 1.2rem;letter-spacing:.04em}
+  .rw-steps{display:flex;align-items:flex-start;justify-content:center;margin:0 auto 1.8rem;max-width:520px}
+  .rw-step{text-align:center;flex:0 0 auto;width:110px;font-size:.78rem;color:var(--muted);font-weight:600}
+  .rw-step b{display:flex;width:26px;height:26px;border-radius:50%;background:var(--sand);color:var(--muted);align-items:center;justify-content:center;margin:0 auto 6px;font-size:.8rem;transition:.25s}
+  .rw-step.on b,.rw-step.done b{background:var(--terra);color:#fff}
+  .rw-step.on{color:var(--brown)}
+  .rw-line{flex:1;height:2px;background:var(--line);margin-top:13px}
+  .rw-line.done{background:var(--terra)}
+  .rw-h{font-weight:700;color:var(--brown);margin-bottom:1rem;font-size:1.05rem}
+  .rw-panel{display:none}.rw-panel.on{display:block;animation:rwin .3s ease}
+  @keyframes rwin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .rw-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 1.2rem}
+  .rw-full{grid-column:1/-1}
+  .rw-field{margin-bottom:1.1rem}
+  .rw-field .form-label{font-size:.82rem;margin-bottom:.35rem}
+  .rw-field .form-control,.rw-field .form-select{border-radius:999px;background:#f6f1ea;border-color:transparent;padding:.7rem 1.1rem}
+  .rw-field textarea.form-control{border-radius:20px}
+  .rw-field input[type=file]{border-radius:999px}
+  .rw-field .form-control:focus,.rw-field .form-select:focus{background:#fff;border-color:var(--terra)}
+  .rw-err{color:#b3261e;font-size:.82rem;margin-top:.25rem}
+  .rw-check{display:flex;gap:.6rem;align-items:flex-start;background:#f6f1ea;border-radius:18px;padding:.9rem 1.1rem;margin-bottom:1rem}
+  .rw-check label{font-size:.88rem;margin:0}
+  .rw-actions{display:flex;justify-content:space-between;align-items:center;margin-top:1.2rem;gap:.6rem}
+  .rw-actions .btn{border-radius:999px;padding:.65rem 2rem;font-weight:700}
+  .rw-back{background:transparent;border:0;color:var(--muted);font-weight:600}
+  .rw-help{background:var(--cream);border-radius:16px;padding:.8rem 1rem;font-size:.88rem;color:var(--muted);margin-bottom:1.4rem}
+  @media(max-width:600px){.rw-grid{grid-template-columns:1fr}.rw-card{padding:1.2rem}.rw-step{width:80px}}
+</style>
+<div class="rw-wrap"><div class="rw-card">
+  <div class="rw-top"><span></span><span>Already a member? <a href="{% url 'login' %}">Sign in</a></span></div>
+  <h1 class="rw-title">Sign up</h1>
+  <div class="rw-steps" id="rwSteps">
+    <div class="rw-step on" data-s="0"><b>1</b>Basic Details</div><div class="rw-line"></div>
+    <div class="rw-step" data-s="1"><b>2</b>Contact Details</div><div class="rw-line"></div>
+    <div class="rw-step" data-s="2"><b>3</b>Verification</div>
+  </div>
+  {% if help %}<div class="rw-help">{{ help }}</div>{% endif %}
+  <form method="post" enctype="multipart/form-data" id="rwForm" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+
+    <div class="rw-panel on">
+      <div class="rw-h">Basic Details</div>
+      <div class="rw-grid">
+        {% include "voting/_wfield.html" with f=form.name extra="rw-full" %}
+        {% include "voting/_wfield.html" with f=form.date_of_birth %}
+        {% include "voting/_wfield.html" with f=form.gender %}
+      </div>
+    </div>
+
+    <div class="rw-panel">
+      <div class="rw-h">Contact Details</div>
+      <div class="rw-grid">
+        {% include "voting/_wfield.html" with f=form.phone %}
+        {% include "voting/_wfield.html" with f=form.email %}
+        {% include "voting/_wfield.html" with f=form.address extra="rw-full" %}
+      </div>
+    </div>
+
+    <div class="rw-panel">
+      <div class="rw-h">Verification</div>
+      <div class="rw-grid">
+        {% include "voting/_wfield.html" with f=form.aadhaar_card extra="rw-full" %}
+        {% include "voting/_wfield.html" with f=form.tenth_marksheet %}
+        {% include "voting/_wfield.html" with f=form.twelfth_marksheet %}
+        {% include "voting/_wfield.html" with f=form.password1 %}
+        {% include "voting/_wfield.html" with f=form.password2 %}
+      </div>
+      <div class="rw-check">{{ form.declaration }}<label for="{{ form.declaration.id_for_label }}">{{ form.declaration.label }}</label></div>
+      {% for e in form.declaration.errors %}<div class="rw-err">{{ e }}</div>{% endfor %}
+    </div>
+
+    <div class="rw-actions">
+      <button type="button" class="rw-back btn" id="rwBack" style="visibility:hidden">&larr; Back</button>
+      <button type="button" class="btn btn-primary" id="rwNext">Save &amp; Continue</button>
+      <button type="submit" class="btn btn-primary" id="rwSubmit" style="display:none">{{ button }}</button>
+    </div>
+  </form>
+</div></div>
+<script>
+(function(){
+  var panels=[].slice.call(document.querySelectorAll('.rw-panel')),
+      steps=[].slice.call(document.querySelectorAll('.rw-step')),
+      lines=[].slice.call(document.querySelectorAll('.rw-line')),
+      back=document.getElementById('rwBack'),next=document.getElementById('rwNext'),sub=document.getElementById('rwSubmit'),
+      cur=0;
+  function show(i){
+    cur=i;
+    panels.forEach(function(p,k){p.classList.toggle('on',k===i);});
+    steps.forEach(function(s,k){s.classList.toggle('on',k===i);s.classList.toggle('done',k<i);});
+    lines.forEach(function(l,k){l.classList.toggle('done',k<i);});
+    back.style.visibility=i===0?'hidden':'visible';
+    next.style.display=i===panels.length-1?'none':'';
+    sub.style.display=i===panels.length-1?'':'none';
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  function valid(i){
+    var els=panels[i].querySelectorAll('input,select,textarea');
+    for(var k=0;k<els.length;k++){ if(!els[k].checkValidity()){els[k].reportValidity();return false;} }
+    return true;
+  }
+  next.onclick=function(){ if(valid(cur)) show(cur+1); };
+  back.onclick=function(){ show(cur-1); };
+  document.getElementById('rwForm').addEventListener('submit',function(e){
+    for(var i=0;i<panels.length;i++){ if(!valid(i)){ e.preventDefault(); show(i); panels[i].querySelector(':invalid').reportValidity(); return; } }
+  });
+  for(var i=0;i<panels.length;i++){ if(panels[i].querySelector('.rw-err')){ show(i); break; } }
+})();
+</script>

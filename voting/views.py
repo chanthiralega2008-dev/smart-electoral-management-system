@@ -21,6 +21,7 @@ from .models import (
     Voter,
 )
 from .services import get_active_election, voting_district_for
+from .superadmin import is_superadmin, superadmin_required
 
 
 def voter_required(view):
@@ -31,6 +32,8 @@ def voter_required(view):
         voter = getattr(request.user, "voter", None)
         if voter is None:
             if request.user.is_staff:
+                return redirect("admin:index")
+            if is_superadmin(request.user):
                 return redirect("control_room")
             messages.info(request, "This account is not linked to a voter record.")
             return redirect("home")
@@ -66,16 +69,20 @@ def register(request):
     if request.method == "POST" and form.is_valid():
         voter = form.save()
         login(request, voter.user)
+        from .services import notify
+
+        notify(voter, f"Registration received. Your Voter ID is {voter.voter_id}. Use it with your password to log in.")
         messages.success(
             request,
-            "Registration received. The administrator will verify your age proof (18+), address proof and photo and then map your RFID card.",
+            f"Registration received. Your Voter ID is {voter.voter_id} - note it down, you need it to log in. "
+            "The administrator will verify your documents (18+), set your constituency and then map your RFID card.",
         )
         return redirect("dashboard")
     return render(
         request,
         "voting/form_page.html",
         {"form": form, "title": "Voter registration", "button": "Register", "multipart": True,
-         "help": "You must be 18 or older on the election date. Upload an age proof, an address proof (it decides your constituency) and a passport size photo. Aadhaar is optional."},
+         "help": "You must be 18 or older on the election date. Upload your Aadhaar card, 10th mark sheet and 12th mark sheet. The administrator will set your constituency from your Aadhaar address."},
     )
 
 
@@ -90,7 +97,8 @@ def dashboard(request):
         "election": election,
         "voting_place": voting_place,
         "voted": voted,
-        "change_requests": voter.change_requests.all()[:10],
+        "change_requests": voter.change_requests.exclude(kind="booth").select_related("new_booth")[:10],
+        "booth_requests": voter.change_requests.filter(kind="booth").select_related("old_booth", "new_booth")[:10],
         "complaints": voter.complaints.all()[:10],
         "temp_requests": voter.temp_requests.select_related("destination_district", "booth")[:10],
         "notifications": voter.notifications.all()[:10],
@@ -103,14 +111,18 @@ def change_request_new(request):
     blocked = _require_approved(request)
     if blocked:
         return blocked
-    form = ChangeRequestForm(request.POST or None, request.FILES or None, voter=request.voter)
+    mode = "booth" if request.GET.get("kind") == "booth" else "profile"
+    form = ChangeRequestForm(request.POST or None, request.FILES or None, voter=request.voter, mode=mode)
     if request.method == "POST" and form.is_valid():
-        obj = form.save(commit=False)
-        obj.voter = request.voter
-        obj.save()
+        form.save()
         messages.success(request, "Request sent to the administrator.")
         return redirect("dashboard")
-    return render(request, "voting/form_page.html", {"form": form, "title": "Name / address / constituency change", "button": "Send request", "multipart": True})
+    title = "Booth change request" if mode == "booth" else "Name / address change"
+    help_text = (
+        f"Your current booth: {request.voter.booth.name if request.voter.booth else 'not assigned'}. "
+        "You can choose another booth only inside your own constituency. The administrator will approve it."
+    ) if mode == "booth" else ""
+    return render(request, "voting/form_page.html", {"form": form, "title": title, "button": "Send request", "multipart": True, "help": help_text})
 
 
 @voter_required
@@ -149,7 +161,7 @@ def temp_request_new(request):
     )
 
 
-@staff_member_required
+@superadmin_required
 def control_room(request):
     """Admin dashboard: candidate-wise, constituency-wise and local / other-place counts."""
     election = get_active_election()
@@ -166,6 +178,12 @@ def control_room(request):
         outstation = votes_qs.filter(outstation=True).count()
         for c in candidates:
             c.pct = round(c.votes * 100 / total) if total else 0
+        ranked = sorted(candidates, key=lambda c: -c.votes)
+        winner, margin, tie = None, 0, False
+        if total and ranked:
+            margin = ranked[0].votes - (ranked[1].votes if len(ranked) > 1 else 0)
+            tie = margin == 0 and len(ranked) > 1
+            winner = None if tie else ranked[0]
         registered = const.voters.count()
         rows.append(
             {
@@ -175,6 +193,9 @@ def control_room(request):
                 "local": total - outstation,
                 "outstation": outstation,
                 "registered": registered,
+                "winner": winner,
+                "margin": margin,
+                "tie": tie,
                 "turnout": round(total * 100 / registered) if registered else 0,
             }
         )

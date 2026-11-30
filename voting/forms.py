@@ -7,7 +7,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import User
 from django.utils import timezone
 
-from .models import ADDRESS_PROOF_CHOICES, AGE_PROOF_CHOICES, GENDER_CHOICES, RELATION_CHOICES, Booth, ChangeRequest, Complaint, Constituency, District, TempVotingRequest, Voter
+from .models import GENDER_CHOICES, Booth, ChangeRequest, Complaint, Constituency, District, TempVotingRequest, Voter
 from .services import get_active_election
 
 
@@ -27,25 +27,23 @@ class VoterLoginForm(BootstrapMixin, AuthenticationForm):
         self.fields["username"].label = "Voter ID"
         self._style()
 
+    def confirm_login_allowed(self, user):
+        super().confirm_login_allowed(user)
+        if user.groups.filter(name="ControlRoomAdmin").exists():
+            raise forms.ValidationError("Please use the super admin login page.", code="invalid_login")
+
 
 class RegisterForm(BootstrapMixin, forms.Form):
-    voter_id = forms.CharField(max_length=30, label="Voter ID")
     name = forms.CharField(max_length=80, label="Full name")
     date_of_birth = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}), label="Date of birth")
     gender = forms.ChoiceField(choices=GENDER_CHOICES, label="Gender")
-    relation_type = forms.ChoiceField(choices=RELATION_CHOICES, label="Relative (father / mother / spouse)")
-    relative_name = forms.CharField(max_length=80, label="Relative's name")
-    age_proof_type = forms.ChoiceField(choices=AGE_PROOF_CHOICES, label="Age proof type")
-    age_proof = forms.FileField(label="Age proof (date-of-birth document)")
-    address_proof_type = forms.ChoiceField(choices=ADDRESS_PROOF_CHOICES, label="Address proof type")
-    address_proof = forms.FileField(label="Address proof (should match your address and constituency)")
-    photo = forms.ImageField(label="Passport size photo")
-    aadhaar_proof = forms.FileField(required=False, label="Aadhaar card (optional)")
+    aadhaar_card = forms.FileField(label="Aadhaar card")
+    tenth_marksheet = forms.FileField(label="10th mark sheet")
+    twelfth_marksheet = forms.FileField(label="12th mark sheet")
     phone = forms.RegexField(regex=r"^\d{10}$", label="Mobile number (10 digits)",
                              error_messages={"invalid": "Enter a 10-digit mobile number."})
     email = forms.EmailField(label="Email (notifications are sent here)")
     address = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}))
-    constituency = forms.ModelChoiceField(queryset=Constituency.objects.select_related("district"))
     declaration = forms.BooleanField(
         label="I declare that I am an Indian citizen, the details are true, and I am not registered as a voter anywhere else."
     )
@@ -70,12 +68,6 @@ class RegisterForm(BootstrapMixin, forms.Form):
             )
         return dob
 
-    def clean_voter_id(self):
-        value = self.cleaned_data["voter_id"].strip().upper()
-        if User.objects.filter(username__iexact=value).exists() or Voter.objects.filter(voter_id__iexact=value).exists():
-            raise forms.ValidationError("This Voter ID is already registered.")
-        return value
-
     def clean(self):
         data = super().clean()
         if data.get("password1") and data.get("password1") != data.get("password2"):
@@ -89,19 +81,20 @@ class RegisterForm(BootstrapMixin, forms.Form):
 
     def save(self):
         d = self.cleaned_data
-        user = User.objects.create_user(username=d["voter_id"], email=d["email"], password=d["password1"])
+        voter_id = Voter.generate_voter_id()          # issued by the system, not typed by the user
+        user = User.objects.create_user(username=voter_id, email=d["email"], password=d["password1"])
         return Voter.objects.create(
-            user=user, voter_id=d["voter_id"], name=d["name"], phone=d["phone"],
-            address=d["address"], constituency=d["constituency"],
-            date_of_birth=d["date_of_birth"], age_proof=d["age_proof"], aadhaar_proof=d.get("aadhaar_proof") or "",
-            gender=d["gender"], relation_type=d["relation_type"], relative_name=d["relative_name"],
-            age_proof_type=d["age_proof_type"], address_proof=d["address_proof"],
-            address_proof_type=d["address_proof_type"], photo=d["photo"],
+            user=user, voter_id=voter_id, name=d["name"], phone=d["phone"], address=d["address"],
+            date_of_birth=d["date_of_birth"], gender=d["gender"],
+            aadhaar_card=d["aadhaar_card"], tenth_marksheet=d["tenth_marksheet"],
+            twelfth_marksheet=d["twelfth_marksheet"],
             registration_status="pending",
         )
 
 
 class ChangeRequestForm(BootstrapMixin, forms.ModelForm):
+    """Name change, address change and booth change (booth change stays inside the voter's constituency)."""
+
     class Meta:
         model = ChangeRequest
         fields = ["kind", "new_value", "new_booth", "proof"]
@@ -115,16 +108,32 @@ class ChangeRequestForm(BootstrapMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         self.voter = kwargs.pop("voter")
+        # mode "booth" = a page only for booth change; mode "profile" = name / address change only
+        self.mode = kwargs.pop("mode", None)
         super().__init__(*args, **kwargs)
-        # Constituency change is not offered. Voters ask for a nearer booth inside their own constituency.
-        self.fields["kind"].choices = [c for c in ChangeRequest.KIND_CHOICES if c[0] != "constituency"]
         self.fields["new_booth"].queryset = (
             Booth.objects.filter(constituency=self.voter.constituency).exclude(pk=self.voter.booth_id)
         )
+        if self.mode == "booth":
+            del self.fields["kind"]
+            self.fields["new_value"].label = "Reason for the booth change (for example health or distance)"
+            self.fields["new_value"].help_text = ""
+            self.fields["new_booth"].label = "New booth (only booths of your own constituency)"
+            self.fields["new_booth"].required = True
+            self.fields["proof"].label = "Proof (optional, for example a medical certificate)"
+            self.fields["proof"].help_text = ""
+            self.instance.kind = "booth"
+        elif self.mode == "profile":
+            del self.fields["new_booth"]
+            self.fields["kind"].choices = [("", "---------")] + [c for c in ChangeRequest.KIND_CHOICES if c[0] != "booth"]
+            self.fields["new_value"].label = "New name / new address"
+            self.fields["new_value"].help_text = ""
         self._style()
 
     def clean(self):
         data = super().clean()
+        if self.mode == "booth":
+            data["kind"] = "booth"
         kind = data.get("kind")
         if kind in ("name", "address") and not (data.get("new_value") or "").strip():
             self.add_error("new_value", "Enter the new value.")
@@ -138,6 +147,15 @@ class ChangeRequestForm(BootstrapMixin, forms.ModelForm):
         if ChangeRequest.objects.filter(voter=self.voter, kind=kind, status="pending").exists():
             raise forms.ValidationError("You already have a pending request of this type.")
         return data
+
+    def save(self, commit=True):
+        obj = super().save(commit=False)
+        obj.voter = self.voter
+        if obj.kind == "booth":
+            obj.old_booth = self.voter.booth      # shown as "Old booth" to the voter and the admin
+        if commit:
+            obj.save()
+        return obj
 
 
 class ComplaintForm(BootstrapMixin, forms.ModelForm):
@@ -162,7 +180,7 @@ class TempRequestForm(BootstrapMixin, forms.ModelForm):
         self.voter = kwargs.pop("voter")
         self.election = get_active_election()
         super().__init__(*args, **kwargs)
-        self.fields["destination_district"].queryset = District.objects.exclude(pk=self.voter.home_district.pk)
+        self.fields["destination_district"].queryset = District.objects.exclude(pk=self.voter.home_district.pk if self.voter.home_district else None)
         self._style()
 
     def clean(self):

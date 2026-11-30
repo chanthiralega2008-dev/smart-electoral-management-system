@@ -100,15 +100,6 @@ class Booth(models.Model):
 
 
 GENDER_CHOICES = [("M", "Male"), ("F", "Female"), ("O", "Other")]
-RELATION_CHOICES = [("father", "Father"), ("mother", "Mother"), ("spouse", "Spouse"), ("guardian", "Guardian")]
-AGE_PROOF_CHOICES = [
-    ("marksheet", "10th / 12th mark sheet"), ("birth", "Birth certificate"), ("aadhaar", "Aadhaar"),
-    ("pan", "PAN card"), ("passport", "Passport"), ("licence", "Driving licence"),
-]
-ADDRESS_PROOF_CHOICES = [
-    ("bill", "EB / water / gas bill"), ("aadhaar", "Aadhaar"), ("passbook", "Bank / post office passbook"),
-    ("passport", "Passport"), ("rent", "Registered rent agreement"), ("sale", "Registered sale deed"),
-]
 
 
 class Voter(models.Model):
@@ -117,33 +108,25 @@ class Voter(models.Model):
     name = models.CharField(max_length=80)
     phone = models.CharField(max_length=15, help_text="Mobile number for vote notifications")
     address = models.TextField()
-    constituency = models.ForeignKey(Constituency, on_delete=models.PROTECT, related_name="voters")
+    constituency = models.ForeignKey(
+        Constituency, on_delete=models.PROTECT, related_name="voters", null=True, blank=True,
+        help_text="Set by the administrator after checking the Aadhaar address.",
+    )
     rfid_uid = models.CharField(
         max_length=20, unique=True, null=True, blank=True,
         help_text="RFID card UID, e.g. 04A1B2C3. The administrator maps the card after the voter registers.",
     )
     date_of_birth = models.DateField(null=True, blank=True)
-    age_proof = models.FileField(
-        upload_to="age_proofs/", blank=True,
-        help_text="Birth certificate / school certificate / other age proof",
-    )
     registration_status = models.CharField(
         max_length=10, choices=STATUS_CHOICES, default="approved",
         help_text="Portal registrations start as Pending until the administrator verifies age 18+. "
                   "Voters added by the administrator are approved.",
     )
     registration_note = models.CharField(max_length=200, blank=True)
-    aadhaar_proof = models.FileField(
-        upload_to="aadhaar_proofs/", blank=True,
-        help_text="Aadhaar card copy (identity / address proof). The 10th mark sheet is stored in 'age proof'.",
-    )
+    aadhaar_card = models.FileField(upload_to="aadhaar_cards/", blank=True, help_text="Aadhaar card copy (address / identity proof)")
+    tenth_marksheet = models.FileField(upload_to="tenth_marksheets/", blank=True, help_text="10th mark sheet (date-of-birth proof)")
+    twelfth_marksheet = models.FileField(upload_to="twelfth_marksheets/", blank=True, help_text="12th mark sheet")
     gender = models.CharField(max_length=1, choices=GENDER_CHOICES, blank=True)
-    relation_type = models.CharField(max_length=10, choices=RELATION_CHOICES, blank=True)
-    relative_name = models.CharField(max_length=80, blank=True, help_text="Father / mother / spouse name")
-    age_proof_type = models.CharField(max_length=20, choices=AGE_PROOF_CHOICES, blank=True)
-    address_proof = models.FileField(upload_to="address_proofs/", blank=True)
-    address_proof_type = models.CharField(max_length=20, choices=ADDRESS_PROOF_CHOICES, blank=True)
-    photo = models.ImageField(upload_to="voter_photos/", blank=True, help_text="Passport size photo")
     booth = models.ForeignKey(
         Booth, on_delete=models.SET_NULL, null=True, blank=True, related_name="assigned_voters",
         help_text="Polling booth of the voter (inside the voter's constituency). Changed by a booth change request.",
@@ -156,9 +139,20 @@ class Voter(models.Model):
         self.rfid_uid = (self.rfid_uid or "").replace(" ", "").upper() or None
         super().save(*args, **kwargs)
 
+    @staticmethod
+    def generate_voter_id():
+        """Unique voter ID issued by the system, like an EPIC number: 3 letters + 7 digits."""
+        import random
+        import string
+
+        while True:
+            vid = "".join(random.choices(string.ascii_uppercase, k=3)) + "".join(random.choices(string.digits, k=7))
+            if not Voter.objects.filter(voter_id=vid).exists() and not User.objects.filter(username=vid).exists():
+                return vid
+
     @property
     def home_district(self):
-        return self.constituency.district
+        return self.constituency.district if self.constituency_id else None
 
     def age_on(self, day):
         """Completed years of age on the given date (None if the date of birth is unknown)."""
@@ -173,6 +167,8 @@ class Voter(models.Model):
 
         election = get_active_election()
         day = election.vote_date if election else timezone.localdate()
+        if self.constituency_id is None:
+            raise ValueError(f"{self.name}: choose the constituency (from the Aadhaar address) before approving.")
         age = self.age_on(day)
         if age is None:
             raise ValueError(f"{self.name}: date of birth is missing.")
@@ -201,17 +197,16 @@ class ChangeRequest(models.Model):
     KIND_CHOICES = [
         ("name", "Name change"),
         ("address", "Address change"),
-        ("constituency", "Constituency change"),
         ("booth", "Booth change"),
     ]
     voter = models.ForeignKey(Voter, on_delete=models.CASCADE, related_name="change_requests")
     kind = models.CharField(max_length=15, choices=KIND_CHOICES)
-    new_value = models.TextField(blank=True, help_text="New name, new address or the reason for a booth change")
-    new_constituency = models.ForeignKey(Constituency, on_delete=models.PROTECT, null=True, blank=True)
+    new_value = models.TextField(blank=True, help_text="New name, new address or the REASON for a booth change")
+    old_booth = models.ForeignKey(Booth, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     new_booth = models.ForeignKey(Booth, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
     proof = models.FileField(
         upload_to="change_proofs/", blank=True,
-        help_text="Address proof (rent agreement / utility bill / Aadhaar). Needed for address and constituency change.",
+        help_text="Address proof (rent agreement / utility bill / Aadhaar). Needed for address change.",
     )
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pending")
     admin_note = models.CharField(max_length=200, blank=True)
@@ -232,12 +227,6 @@ class ChangeRequest(models.Model):
             voter.name = self.new_value
         elif self.kind == "address":
             voter.address = self.new_value
-        elif self.kind == "constituency":
-            if self.new_constituency is None:
-                raise ValueError("No new constituency selected.")
-            voter.constituency = self.new_constituency
-            # the old booth belongs to the old constituency: give the first booth of the new one
-            voter.booth = Booth.objects.filter(constituency=self.new_constituency).order_by("name").first()
         elif self.kind == "booth":
             if self.new_booth is None:
                 raise ValueError("No new booth selected.")

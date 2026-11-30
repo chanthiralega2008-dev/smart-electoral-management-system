@@ -1,8 +1,9 @@
 {% extends "voting/base.html" %}
 {% block title %}My dashboard{% endblock %}
 {% block content %}
+<div class="page-head"><div><h1>My dashboard</h1><div class="ta">என் வாக்காளர் பக்கம்</div></div></div>
 {% if voter.registration_status == 'pending' %}
-<div class="alert alert-warning"><strong>Registration pending.</strong> The administrator is verifying your age proof (18+). Outstation and change requests open after approval.</div>
+<div class="alert alert-warning"><strong>Registration pending.</strong> The administrator is verifying your documents (18+) and will set your constituency. Outstation and change requests open after approval.</div>
 {% elif voter.registration_status == 'rejected' %}
 <div class="alert alert-danger"><strong>Registration rejected.</strong> {{ voter.registration_note }}</div>
 {% endif %}
@@ -10,9 +11,12 @@
   <div class="col-lg-8">
     <div class="card h-100"><div class="card-body">
       <div class="d-flex justify-content-between flex-wrap gap-2">
-        <div>
+        <div class="profile-top">
+          <div class="avatar">{{ voter.name|slice:":1"|upper }}</div>
+          <div>
           <h4 class="mb-1">{{ voter.name }}</h4>
-          <div class="text-secondary">Voter ID {{ voter.voter_id }} &middot; {{ voter.phone }}</div>
+          <div class="text-secondary">Voter ID <span class="id-chip">{{ voter.voter_id }}</span> &middot; {{ voter.phone }}</div>
+          </div>
         </div>
         <div>
           {% if voted %}<span class="badge text-bg-success fs-6">Vote recorded</span>
@@ -21,9 +25,9 @@
       </div>
       <hr>
       <div class="row small">
-        <div class="col-sm-6 mb-2"><div class="text-secondary">Constituency</div><strong>{{ voter.constituency.name }}</strong></div>
-        <div class="col-sm-6 mb-2"><div class="text-secondary">Home district</div><strong>{{ voter.home_district.name }}</strong></div>
-        <div class="col-sm-6 mb-2"><div class="text-secondary">You vote in</div><strong>{{ voting_place.name }}</strong>{% if voting_place != voter.home_district %} <span class="badge text-bg-info">Outstation</span>{% endif %}</div>
+        <div class="col-sm-6 mb-2"><div class="text-secondary">Constituency</div><strong>{{ voter.constituency.name|default:"Will be set by the administrator" }}</strong></div>
+        <div class="col-sm-6 mb-2"><div class="text-secondary">Home district</div><strong>{{ voter.home_district.name|default:"-" }}</strong></div>
+        <div class="col-sm-6 mb-2"><div class="text-secondary">You vote in</div><strong>{{ voting_place.name|default:"-" }}</strong>{% if voting_place != voter.home_district %} <span class="badge text-bg-info">Outstation</span>{% endif %}</div>
         <div class="col-sm-6 mb-2"><div class="text-secondary">Polling booth</div>{% if voter.booth %}<strong>{{ voter.booth.name }}</strong>{% else %}<span class="text-secondary">Any booth of your district</span>{% endif %}</div>
         <div class="col-sm-6 mb-2"><div class="text-secondary">RFID card</div>
           {% if voter.rfid_uid %}<strong>Mapped ({{ voter.rfid_uid }})</strong>{% else %}<span class="text-danger">Not mapped yet. The administrator will map your card.</span>{% endif %}
@@ -45,9 +49,20 @@
 
 <div class="row g-3 mb-3">
   <div class="col-md-4"><a class="btn btn-primary w-100 py-3" href="{% url 'temp_request_new' %}">Outstation voting request</a></div>
-  <div class="col-md-4"><a class="btn btn-outline-primary w-100 py-3" href="{% url 'change_request_new' %}">Name / address / constituency change</a></div>
-  <div class="col-md-4"><a class="btn btn-outline-primary w-100 py-3" href="{% url 'complaint_new' %}">Register a complaint</a></div>
+  <div class="col-md-4"><a class="btn btn-outline-primary w-100 py-3" href="{% url 'change_request_new' %}?kind=booth">Booth change request</a></div>
+  <div class="col-md-4"><a class="btn btn-outline-primary w-100 py-3" href="{% url 'change_request_new' %}?kind=profile">Name / address change</a></div>
 </div>
+<div class="mb-3"><a class="btn btn-outline-secondary btn-sm" href="{% url 'complaint_new' %}">Register a complaint</a></div>
+
+<div class="card mb-3"><div class="card-header">Booth change requests <small class="text-secondary">(current booth: {{ voter.booth.name|default:"not assigned" }})</small></div>
+<div class="table-responsive"><table class="table mb-0">
+  <thead><tr><th>Old booth</th><th>New booth</th><th>Reason</th><th>Status</th><th>Note</th></tr></thead>
+  <tbody>
+  {% for r in booth_requests %}
+    <tr><td>{{ r.old_booth.name|default:"-" }}</td><td>{{ r.new_booth.name|default:"-" }}</td><td>{{ r.new_value|truncatechars:40 }}</td>
+        <td>{% include "voting/_status.html" with status=r.status %}</td><td>{{ r.admin_note|default:"" }}</td></tr>
+  {% empty %}<tr><td colspan="5" class="text-secondary">No booth change requests yet.</td></tr>{% endfor %}
+  </tbody></table></div></div>
 
 <div class="card mb-3"><div class="card-header">Outstation voting requests</div>
 <div class="table-responsive"><table class="table mb-0">
@@ -60,11 +75,11 @@
   </tbody></table></div></div>
 
 <div class="row g-3">
-  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Change requests</div>
+  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Name / address change requests</div>
   <div class="table-responsive"><table class="table mb-0">
     <thead><tr><th>Type</th><th>New value</th><th>Status</th></tr></thead><tbody>
     {% for r in change_requests %}
-      <tr><td>{{ r.get_kind_display }}</td><td>{% if r.kind == 'constituency' %}{{ r.new_constituency.name }}{% elif r.kind == 'booth' %}{{ r.new_booth.name }}{% else %}{{ r.new_value|truncatechars:40 }}{% endif %}</td><td>{% include "voting/_status.html" with status=r.status %}</td></tr>
+      <tr><td>{{ r.get_kind_display }}</td><td>{{ r.new_value|truncatechars:40 }}</td><td>{% include "voting/_status.html" with status=r.status %}</td></tr>
     {% empty %}<tr><td colspan="3" class="text-secondary">No requests yet.</td></tr>{% endfor %}
     </tbody></table></div></div></div>
   <div class="col-lg-6"><div class="card h-100"><div class="card-header">Complaints</div>

@@ -1,0 +1,68 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> &rsaquo; Live booth turnout</div>{% endblock %}
+{% block content %}
+<style>
+  .lt-top{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:22px}
+  .lt-card{flex:1 1 170px;background:#fffdfa;border:1px solid #eadfd1;border-radius:16px;padding:16px 20px;box-shadow:0 6px 20px rgba(43,29,20,.06)}
+  .lt-card b{display:block;font-size:30px;font-family:Oswald,Inter,sans-serif;color:#2b1d14;line-height:1.1}
+  .lt-card span{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6f6256}
+  .lt-m b{color:#2f6f9f}.lt-f b{color:#b8467a}
+  .lt-live{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:#6f6256;margin-bottom:14px}
+  .lt-dot{width:10px;height:10px;border-radius:50%;background:#2f7d4f;animation:ltp 1.4s infinite}
+  .lt-off .lt-dot{background:#b3261e;animation:none}
+  @keyframes ltp{0%{box-shadow:0 0 0 0 rgba(47,125,79,.6)}100%{box-shadow:0 0 0 10px rgba(47,125,79,0)}}
+  .lt-bar{display:flex;height:12px;border-radius:99px;overflow:hidden;background:#f1e8dc;min-width:140px}
+  .lt-bar i{display:block;height:100%;transition:width .6s}
+  .lt-bar .m{background:#2f6f9f}.lt-bar .f{background:#b8467a}.lt-bar .o{background:#8a7b6d}
+  .lt-num{text-align:center;font-weight:600}
+  .lt-leg{font-size:12px;color:#6f6256;margin-top:10px}
+  .lt-leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 12px}
+</style>
+<div class="lt-live" id="lt-live"><span class="lt-dot"></span><span id="lt-status">Live &middot; {{ data.election|default:"No active election" }} &middot; updated <span id="lt-time">{{ data.updated }}</span> &middot; auto refresh 5 s</span></div>
+<div class="lt-top">
+  <div class="lt-card"><b id="t-total">0</b><span>Total voted</span></div>
+  <div class="lt-card lt-m"><b id="t-male">0</b><span>Male</span></div>
+  <div class="lt-card lt-f"><b id="t-female">0</b><span>Female</span></div>
+  <div class="lt-card"><b id="t-other">0</b><span>Other</span></div>
+  <div class="lt-card"><b id="t-pct">0%</b><span>Turnout (<span id="t-reg">0</span> registered)</span></div>
+</div>
+<div class="module">
+  <table style="width:100%">
+    <thead><tr><th>Booth</th><th>Place</th><th class="lt-num">Registered</th><th class="lt-num">Male</th><th class="lt-num">Female</th><th class="lt-num">Other</th><th class="lt-num">Total</th><th>Turnout</th></tr></thead>
+    <tbody id="lt-body"></tbody>
+  </table>
+</div>
+<div class="lt-leg"><i style="background:#2f6f9f"></i>Male<i style="background:#b8467a"></i>Female<i style="background:#8a7b6d"></i>Other</div>
+<script>
+(function(){
+  var url = "{% url 'booth_turnout_data' %}";
+  function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+  function draw(d){
+    var t=d.totals;
+    document.getElementById('t-total').textContent=t.total;
+    document.getElementById('t-male').textContent=t.male;
+    document.getElementById('t-female').textContent=t.female;
+    document.getElementById('t-other').textContent=t.other;
+    document.getElementById('t-pct').textContent=t.percent+'%';
+    document.getElementById('t-reg').textContent=t.registered;
+    var h='';
+    d.booths.forEach(function(b){
+      var tot=b.total||1;
+      h+='<tr><td><b>'+esc(b.name)+'</b></td><td>'+esc(b.place)+'</td>'
+       +'<td class="lt-num">'+b.registered+'</td><td class="lt-num">'+b.male+'</td><td class="lt-num">'+b.female+'</td><td class="lt-num">'+b.other+'</td>'
+       +'<td class="lt-num">'+b.total+'</td>'
+       +'<td><div class="lt-bar"><i class="m" style="width:'+(b.male*100/tot)+'%"></i><i class="f" style="width:'+(b.female*100/tot)+'%"></i><i class="o" style="width:'+(b.other*100/tot)+'%"></i></div><small>'+b.percent+'% of '+b.registered+'</small></td></tr>';
+    });
+    if(!h) h='<tr><td colspan="8">No booths yet.</td></tr>';
+    document.getElementById('lt-body').innerHTML=h;
+    document.getElementById('lt-time').textContent=d.updated;
+    document.getElementById('lt-live').classList.remove('lt-off');
+  }
+  function tick(){
+    fetch(url,{credentials:'same-origin',cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(draw)
+      .catch(function(){document.getElementById('lt-live').classList.add('lt-off');});
+  }
+  tick(); setInterval(tick,5000);
+})();
+</script>
+{% endblock %}
