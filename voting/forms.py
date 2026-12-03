@@ -128,6 +128,11 @@ class ChangeRequestForm(BootstrapMixin, forms.ModelForm):
             self.fields["kind"].choices = [("", "---------")] + [c for c in ChangeRequest.KIND_CHOICES if c[0] != "booth"]
             self.fields["new_value"].label = "New name / new address"
             self.fields["new_value"].help_text = ""
+            # name and address changes: Aadhaar card (PDF) is compulsory, nothing else is accepted
+            self.fields["proof"].required = True
+            self.fields["proof"].label = "Aadhaar card (PDF only, required)"
+            self.fields["proof"].help_text = "Upload your Aadhaar card as a PDF. Needed for both name and address change."
+            self.fields["proof"].widget.attrs["accept"] = "application/pdf,.pdf"
         self._style()
 
     def clean(self):
@@ -144,9 +149,19 @@ class ChangeRequestForm(BootstrapMixin, forms.ModelForm):
                 self.add_error("new_value", "Enter the reason (for example health or distance).")
         if kind == "address" and not data.get("proof"):
             self.add_error("proof", "Upload an address proof (rent agreement / utility bill / Aadhaar).")
+        if self.mode == "profile" and data.get("proof"):
+            self._check_pdf(data["proof"])
         if ChangeRequest.objects.filter(voter=self.voter, kind=kind, status="pending").exists():
             raise forms.ValidationError("You already have a pending request of this type.")
         return data
+
+    def _check_pdf(self, upload):
+        """Only a real PDF file is accepted as the Aadhaar card."""
+        name = (getattr(upload, "name", "") or "").lower()
+        head = upload.read(5)
+        upload.seek(0)
+        if not name.endswith(".pdf") or head != b"%PDF-":
+            self.add_error("proof", "Upload your Aadhaar card as a PDF file only.")
 
     def save(self, commit=True):
         obj = super().save(commit=False)

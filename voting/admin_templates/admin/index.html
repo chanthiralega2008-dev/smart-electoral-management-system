@@ -13,6 +13,31 @@
         <div class="dash-sub">Add an election and tick <strong>Is active</strong>.</div>
       {% endif %}
     </div>
+    <div class="dash-art" aria-hidden="true">
+      <svg viewBox="0 0 360 200" preserveAspectRatio="xMaxYMid meet" xmlns="http://www.w3.org/2000/svg" focusable="false">
+        <circle cx="250" cy="100" r="96" fill="#dd9150" opacity=".10"/>
+        <circle cx="318" cy="46" r="26" fill="#dd9150" opacity=".14"/>
+        <circle cx="86" cy="150" r="18" fill="#f0c9a5" opacity=".10"/>
+        <g class="art-paper">
+          <g transform="rotate(-7 190 60)">
+            <rect x="150" y="10" width="80" height="96" rx="9" fill="#f7f1e8"/>
+            <rect x="162" y="24" width="56" height="6" rx="3" fill="#d9c9b8"/>
+            <rect x="162" y="38" width="40" height="6" rx="3" fill="#d9c9b8"/>
+            <path d="M164 70 l11 12 l24 -28" fill="none" stroke="#a0592b" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+        </g>
+        <rect x="108" y="92" width="164" height="98" rx="14" fill="#dd9150"/>
+        <rect x="98" y="78" width="184" height="24" rx="9" fill="#a0592b"/>
+        <rect x="146" y="85" width="88" height="9" rx="4.5" fill="#2b1d14"/>
+        <rect x="146" y="118" width="88" height="52" rx="10" fill="#f7f1e8" opacity=".96"/>
+        <path d="M166 144 l11 11 l22 -26" fill="none" stroke="#a0592b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+        <g class="art-spark" fill="#f0c9a5">
+          <path d="M50 52 l4 11 l11 4 l-11 4 l-4 11 l-4 -11 l-11 -4 l11 -4z"/>
+          <path d="M310 118 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3z"/>
+          <path d="M300 20 l2.5 6 l6 2.5 l-6 2.5 l-2.5 6 l-2.5 -6 l-6 -2.5 l6 -2.5z"/>
+        </g>
+      </svg>
+    </div>
   </div>
   <div class="dash-grid">
     {% for s in dash_stats %}

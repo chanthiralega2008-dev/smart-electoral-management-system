@@ -184,6 +184,20 @@ class QuotaAndRulesTests(BaseCase):
         form = ChangeRequestForm({"kind": "name", "new_value": "Kavya R"}, voter=self.kavya)
         self.assertTrue(form.is_valid(), form.errors)
 
+    def test_profile_change_needs_aadhaar_pdf(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        for kind in ("name", "address"):
+            data = {"kind": kind, "new_value": "Something new"}
+            form = ChangeRequestForm(data, voter=self.kavya, mode="profile")
+            self.assertFalse(form.is_valid())
+            self.assertIn("proof", form.errors)
+            bad = SimpleUploadedFile("aadhaar.jpg", b"\xff\xd8 jpeg", content_type="image/jpeg")
+            form = ChangeRequestForm(data, {"proof": bad}, voter=self.kavya, mode="profile")
+            self.assertFalse(form.is_valid())
+            self.assertIn("PDF", str(form.errors))
+            form = ChangeRequestForm(data, {"proof": proof()}, voter=self.kavya, mode="profile")
+            self.assertTrue(form.is_valid(), form.errors)
+
 
 class PageTests(BaseCase):
     def test_public_pages(self):

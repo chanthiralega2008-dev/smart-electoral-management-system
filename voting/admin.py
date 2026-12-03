@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib import admin, messages
 from django.utils import timezone
 from django.utils.html import format_html
@@ -146,12 +147,88 @@ class _DecisionAdmin(admin.ModelAdmin):
         self.message_user(request, f"{done} request(s) rejected.", level=messages.WARNING)
 
 
+class ChangeRequestAdminForm(forms.ModelForm):
+    """For an ADDRESS change the administrator picks the voter's constituency and booth, then approves."""
+
+    assign_constituency = forms.ModelChoiceField(
+        queryset=Constituency.objects.select_related("district"), required=False,
+        label="Constituency (for address change)",
+        help_text="Check the new address and proof, then select the voter's constituency.",
+    )
+    assign_booth = forms.ModelChoiceField(
+        queryset=Booth.objects.select_related("district", "constituency"), required=False,
+        label="Booth (for address change)",
+        help_text="Select a booth of that constituency (or a district-level booth of the same district).",
+    )
+
+    class Meta:
+        model = ChangeRequest
+        fields = ["status", "admin_note"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["assign_booth"].label_from_instance = lambda b: f"{b.name} - {b.constituency or b.district.name + ' (district booth)'}"
+        voter = getattr(self.instance, "voter", None) if self.instance.pk else None
+        if voter is not None:
+            self.fields["assign_constituency"].initial = voter.constituency_id
+            self.fields["assign_booth"].initial = voter.booth_id
+
+    def clean(self):
+        data = super().clean()
+        inst = self.instance
+        if inst.pk and inst.kind == "address" and inst.status == "pending" and data.get("status") == "approved":
+            c, b = data.get("assign_constituency"), data.get("assign_booth")
+            if not c:
+                self.add_error("assign_constituency", "Select the constituency before approving an address change.")
+            if not b:
+                self.add_error("assign_booth", "Select the booth before approving an address change.")
+            if c and b:
+                inside = b.constituency_id == c.pk or (b.constituency_id is None and b.district_id == c.district_id)
+                if not inside:
+                    self.add_error("assign_booth", "This booth does not belong to the selected constituency.")
+        return data
+
+
 @admin.register(ChangeRequest)
 class ChangeRequestAdmin(_DecisionAdmin):
+    form = ChangeRequestAdminForm
     list_display = ["voter", "kind", "old_booth", "new_booth", "new_value", "proof_link", "status", "created_at"]
     list_filter = ["status", "kind"]
     search_fields = ["voter__voter_id", "voter__name"]
     readonly_fields = ["voter", "kind", "new_value", "old_booth", "new_booth", "proof", "created_at", "decided_at"]
+    fields = ["voter", "kind", "new_value", "old_booth", "new_booth", "proof", "status", "admin_note",
+              "assign_constituency", "assign_booth", "created_at", "decided_at"]
+
+    def get_queryset(self, request):
+        """The list shows only PENDING requests. Decided ones move to history:
+        open ?status__exact=approved or ?status__exact=rejected, or use the search box to see them."""
+        qs = super().get_queryset(request)
+        if request.resolver_match and request.resolver_match.url_name.endswith("_changelist"):
+            if "status__exact" not in request.GET and not request.GET.get("q"):
+                qs = qs.filter(status="pending")
+        return qs
+
+    def save_model(self, request, obj, form, change):
+        before = ChangeRequest.objects.filter(pk=obj.pk).values_list("status", flat=True).first() if change else None
+        if before == "pending" and obj.status in ("approved", "rejected"):
+            decision, note = obj.status, obj.admin_note
+            obj.status = "pending"
+            try:
+                if decision == "rejected":
+                    obj.reject(note)
+                    log_activity(request, "Rejected change request", obj, note)
+                    return
+                if obj.kind == "address":
+                    voter = obj.voter
+                    voter.constituency = form.cleaned_data["assign_constituency"]
+                    voter.booth = form.cleaned_data["assign_booth"]
+                obj.approve(note)
+                detail = "Constituency: %s, booth: %s" % (obj.voter.constituency, obj.voter.booth) if obj.kind == "address" else note
+                log_activity(request, "Approved change request", obj, detail)
+            except ValueError as exc:
+                self.message_user(request, f"{obj}: {exc}", level=messages.ERROR)
+            return
+        super().save_model(request, obj, form, change)
 
     @admin.display(description="Proof")
     def proof_link(self, obj):

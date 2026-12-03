@@ -186,6 +186,8 @@ DICT = {
     "District where you want to vote": "நீங்கள் வாக்களிக்க விரும்பும் மாவட்டம்",
     "Temp address": "தற்காலிக முகவரி",
     "Proof": "ஆதாரம்",
+    "Constituency (for address change)": "தொகுதி (முகவரி மாற்றத்திற்கு)",
+    "Booth (for address change)": "வாக்குச்சாவடி (முகவரி மாற்றத்திற்கு)",
     "Enter the new value.": "புதிய மதிப்பை உள்ளிடுங்கள்.",
     "Select the new booth.": "புதிய வாக்குச்சாவடியைத் தேர்ந்தெடுங்கள்.",
     "Enter the reason (for example health or distance).": "காரணத்தை உள்ளிடுங்கள் (எ.கா. உடல்நலம் அல்லது தூரம்).",

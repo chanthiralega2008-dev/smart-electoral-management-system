@@ -614,3 +614,16 @@ a.accounts-link:hover { background: #a0592b; color: #fff; }
   .dash-hero { padding: 18px; }
   .dash-title { font-size: 1.45rem; }
 }
+
+
+/* ---------- dashboard hero: voting picture (stays inside the card) ---------- */
+.dash-hero { position: relative; overflow: hidden; }
+.dash-hero > div:first-child { position: relative; z-index: 2; }
+.dash-art { position: absolute; top: 0; bottom: 0; right: 28px; width: 34%; max-width: 420px; display: flex; align-items: center; justify-content: flex-end; pointer-events: none; z-index: 1; }
+.dash-art svg { height: 88%; width: 100%; max-height: 100%; display: block; }
+.art-paper { animation: artDrop 3.6s ease-in-out infinite; transform-origin: 190px 60px; }
+.art-spark { animation: artTwinkle 2.8s ease-in-out infinite; }
+@keyframes artDrop { 0%, 100% { transform: translateY(-4px); } 50% { transform: translateY(8px); } }
+@keyframes artTwinkle { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .art-paper, .art-spark { animation: none; } }
+@media (max-width: 767px) { .dash-art { display: none; } }
