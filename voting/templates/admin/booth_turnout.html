@@ -19,6 +19,7 @@
   .lt-leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 12px}
 </style>
 <div class="lt-live" id="lt-live"><span class="lt-dot"></span><span id="lt-status">Live &middot; {{ data.election|default:"No active election" }} &middot; updated <span id="lt-time">{{ data.updated }}</span> &middot; auto refresh 5 s</span></div>
+<a id="lt-alert" href="{% url 'admin:voting_scanalert_changelist' %}?resolved__exact=0" style="display:none;margin-bottom:16px;border-radius:14px;padding:12px 18px;color:#fff;background:#b3261e;font-weight:600;text-decoration:none"></a>
 <div class="lt-top">
   <div class="lt-card"><b id="t-total">0</b><span>Total voted</span></div>
   <div class="lt-card lt-m"><b id="t-male">0</b><span>Male</span></div>
@@ -55,6 +56,10 @@
     });
     if(!h) h='<tr><td colspan="8">No booths yet.</td></tr>';
     document.getElementById('lt-body').innerHTML=h;
+    var al=document.getElementById('lt-alert'), a=d.alerts||{total:0};
+    if(a.total){ al.style.display='block'; al.style.background=a.double?'#b3261e':'#c77700';
+      al.textContent='\u26A0 '+(a.double?a.double+' double-vote attempt(s) \u00B7 ':'')+a.wrong+' wrong-booth \u00B7 '+a.unknown+' unknown card \u2014 click to review'; }
+    else { al.style.display='none'; }
     document.getElementById('lt-time').textContent=d.updated;
     document.getElementById('lt-live').classList.remove('lt-off');
   }

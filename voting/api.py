@@ -11,7 +11,7 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from . import services
+from . import alerts, services
 from .models import Booth
 
 
@@ -51,6 +51,7 @@ def scan(request):
     try:
         election, voter = services.check_eligibility(data.get("uid"), booth)
     except services.VoteDenied as exc:
+        alerts.record_denial(exc, booth, data.get("uid"))
         return _denied(exc)
     candidates = [
         {"no": c.number, "name": c.name, "party": c.party} for c in services.candidates_for(voter)
@@ -79,9 +80,12 @@ def vote(request):
     try:
         log, voter = services.cast_vote(data.get("uid"), booth, data.get("candidate_no"))
     except services.VoteDenied as exc:
+        alerts.record_denial(exc, booth, data.get("uid"))
         return _denied(exc)
     except IntegrityError:
-        return _denied(services.VoteDenied("ALREADY_VOTED", "Already voted", "Already voted", "Thank you"))
+        exc = services.VoteDenied("ALREADY_VOTED", "Already voted", "Already voted", "Thank you")
+        alerts.record_denial(exc, booth, data.get("uid"))
+        return _denied(exc)
     return JsonResponse(
         {
             "ok": True,

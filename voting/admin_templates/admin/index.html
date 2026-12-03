@@ -1,0 +1,64 @@
+{% extends "admin/index.html" %}
+{% block content %}{{ block.super }}
+{% if dash_stats %}
+<section class="dash">
+  <div class="dash-hero">
+    <div>
+      <div class="dash-kicker"><i class="bi bi-ui-checks-grid"></i> Administrator dashboard</div>
+      {% if dash_election %}
+        <div class="dash-title">{{ dash_election.name }}</div>
+        <div class="dash-sub"><i class="bi bi-calendar-event"></i> {{ dash_election.vote_date|date:"d M Y" }} &middot; {{ dash_election.when }}</div>
+      {% else %}
+        <div class="dash-title">No active election</div>
+        <div class="dash-sub">Add an election and tick <strong>Is active</strong>.</div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="dash-grid">
+    {% for s in dash_stats %}
+    <a class="dash-card{% if s.warn and s.value %} warn{% endif %}" href="{{ s.url }}">
+      <i class="bi {{ s.icon }}"></i>
+      <span class="num">{{ s.value }}</span>
+      <span class="lbl">{{ s.label }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% if dash_stats %}
+<style>.dashboard #content-main .module[class*="app-"] { display: none; }</style>
+<div class="open-wrap">
+  <a class="voting-btn" href="{% url 'admin:app_list' app_label='voting' %}">
+    <span class="vb-icon"><i class="bi bi-grid-1x2-fill"></i></span>
+    <span class="vb-text">
+      <span class="vb-title">Voting administration</span>
+      <span class="vb-sub">Voters, requests, elections, constituencies, candidates, booths, alerts and logs</span>
+    </span>
+    <span class="vb-go">Open <i class="bi bi-arrow-right"></i></span>
+  </a>
+</div>
+{% endif %}
+{% endblock %}
+{% block sidebar %}
+{% if dash_stats %}
+<details class="recent-details">
+  <summary class="recent-btn"><i class="bi bi-clock-history"></i> Recent actions <i class="bi bi-chevron-down rc-arrow"></i></summary>
+  {{ block.super }}
+</details>
+<script>
+(function () {
+  var d = document.querySelector('.recent-details');
+  if (!d) return;
+  var anchor = null;
+  document.querySelectorAll('#content a').forEach(function (a) {
+    if (/Admin activity log/i.test(a.textContent)) anchor = a;
+  });
+  if (anchor) { anchor.insertAdjacentElement('afterend', d); d.classList.add('in-row'); }
+  document.addEventListener('click', function (e) { if (d.open && !d.contains(e.target)) d.removeAttribute('open'); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') d.removeAttribute('open'); });
+})();
+</script>
+{% else %}
+{{ block.super }}
+{% endif %}
+{% endblock %}

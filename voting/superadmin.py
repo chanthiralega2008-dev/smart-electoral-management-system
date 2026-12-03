@@ -26,8 +26,17 @@ def login_open():
 
 
 def context(request):
-    """Template context processor: gives templates `is_superadmin`."""
-    return {"is_superadmin": is_superadmin(getattr(request, "user", None))}
+    """Template context processor: gives templates `is_superadmin` (and the admin home dashboard numbers)."""
+    data = {"is_superadmin": is_superadmin(getattr(request, "user", None))}
+    match = getattr(request, "resolver_match", None)
+    if match is not None and match.view_name == "admin:index":
+        try:
+            from .admin_dashboard import dashboard_context
+
+            data.update(dashboard_context(request))
+        except Exception:  # the dashboard numbers must never break the admin page
+            pass
+    return data
 
 
 def superadmin_required(view):

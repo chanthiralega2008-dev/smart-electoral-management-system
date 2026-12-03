@@ -1,0 +1,360 @@
+"""Tamil / English switch for the whole voter website.
+
+How it works (no template or view had to change):
+* /lang/ta/ or /lang/en/ stores the choice in the session.
+* LanguageMiddleware rewrites the finished HTML page when the choice is Tamil.
+  Only visible text and a few attributes are translated, never scripts, styles or URLs.
+* Text that has no Tamil entry below simply stays in English, so nothing can break.
+* The Django admin (/admin/) and the booth API (/api/) are never translated.
+"""
+import html
+import re
+
+from django.shortcuts import redirect
+from django.utils.http import url_has_allowed_host_and_scheme
+
+# Whole text-node translations (English text must match exactly, ignoring extra spaces).
+DICT = {
+    # ---- navigation / common
+    "Skip to content": "உள்ளடக்கத்திற்குச் செல்",
+    "Home": "முகப்பு",
+    "How to vote": "வாக்களிக்கும் முறை",
+    "My dashboard": "என் டாஷ்போர்டு",
+    "Admin panel": "நிர்வாகப் பக்கம்",
+    "Control room": "கட்டுப்பாட்டு அறை",
+    "Logout": "வெளியேறு",
+    "Super admin": "சூப்பர் அட்மின்",
+    "Login": "உள்நுழை",
+    "Register": "பதிவு செய்",
+    "Voter Portal": "வாக்காளர் சேவை மையம்",
+    "Cancel": "ரத்து செய்",
+    "Username": "பயனர் பெயர்",
+    "Password": "கடவுச்சொல்",
+    "Confirm password": "கடவுச்சொல்லை உறுதிசெய்",
+    "Voter ID": "வாக்காளர் ஐடி",
+    "Address": "முகவரி",
+    "Status": "நிலை",
+    "Pending": "நிலுவையில்",
+    "Approved": "அனுமதிக்கப்பட்டது",
+    "Rejected": "நிராகரிக்கப்பட்டது",
+    "Open": "திறந்தது",
+    "Resolved": "தீர்க்கப்பட்டது",
+    "Male": "ஆண்",
+    "Female": "பெண்",
+    "Other": "மற்றவை",
+    "Name change": "பெயர் மாற்றம்",
+    "Address change": "முகவரி மாற்றம்",
+    "Booth change": "வாக்குச்சாவடி மாற்றம்",
+    "Note": "குறிப்பு",
+    "Voter": "வாக்காளர்",
+    "Type": "வகை",
+    "District": "மாவட்டம்",
+    "Subject": "தலைப்பு",
+    "Message": "செய்தி",
+    "Reply": "பதில்",
+    "Time slot": "நேர ஒதுக்கீடு",
+    "Booth": "வாக்குச்சாவடி",
+    "Time": "நேரம்",
+    "From": "இருந்து",
+    "To": "வரை",
+    "Reason": "காரணம்",
+    "Old booth": "பழைய வாக்குச்சாவடி",
+    "New booth": "புதிய வாக்குச்சாவடி",
+    "New value": "புதிய மதிப்பு",
+    "Date of birth": "பிறந்த தேதி",
+    "Constituency": "தொகுதி",
+    "Election": "தேர்தல்",
+    # ---- home
+    "A VOTE THAT COUNTS": "எண்ணப்படும் ஒரு வாக்கு",
+    "Register.": "பதிவு செய்யுங்கள்.",
+    "Verify.": "சரிபார்க்கப்படுங்கள்.",
+    "Vote.": "வாக்களியுங்கள்.",
+    "Voter services and RFID voting, in one system.": "வாக்காளர் சேவைகளும் RFID வாக்களிப்பும், ஒரே அமைப்பில்.",
+    "Register, request changes, apply for outstation voting, and vote at the booth with your RFID card.":
+        "பதிவு செய்யுங்கள், மாற்றங்களைக் கோருங்கள், வெளியூர் வாக்களிப்புக்கு விண்ணப்பியுங்கள், உங்கள் RFID அட்டையால் வாக்குச்சாவடியில் வாக்களியுங்கள்.",
+    "eligible voters": "தகுதியுள்ள வாக்காளர்கள்",
+    "card at booth": "வாக்குச்சாவடியில் அட்டை",
+    "Secret": "ரகசிய",
+    "ballot": "வாக்குச்சீட்டு",
+    "Active now": "இப்போது நடைபெறுகிறது",
+    "No active election": "செயலில் உள்ள தேர்தல் இல்லை",
+    "Check back soon": "விரைவில் மீண்டும் பாருங்கள்",
+    "Secret ballot": "ரகசிய வாக்குப்பதிவு",
+    "Slip shows only ID and constituency": "சீட்டில் ஐடி மற்றும் தொகுதி மட்டுமே இருக்கும்",
+    "One card, one vote": "ஒரு அட்டை, ஒரு வாக்கு",
+    "Checked at the booth": "வாக்குச்சாவடியில் சரிபார்க்கப்படும்",
+    "is active.": "செயலில் உள்ளது.",
+    "Election date:": "தேர்தல் தேதி:",
+    "STEP BY STEP": "படிப்படியாக",
+    "How it works": "இது எப்படி செயல்படுகிறது",
+    "Upload Aadhaar and mark sheets. You receive a system Voter ID.":
+        "ஆதார் மற்றும் மதிப்பெண் சான்றிதழ்களைப் பதிவேற்றுங்கள். கணினி உங்களுக்கு வாக்காளர் ஐடி வழங்கும்.",
+    "Get approved": "அனுமதி பெறுங்கள்",
+    "Admin verifies and assigns your constituency and booth.":
+        "நிர்வாகி சரிபார்த்து உங்கள் தொகுதியையும் வாக்குச்சாவடியையும் ஒதுக்குவார்.",
+    "Scan card": "அட்டையை ஸ்கேன் செய்",
+    "Tap your RFID card at the booth. Eligibility is checked.":
+        "வாக்குச்சாவடியில் உங்கள் RFID அட்டையைத் தட்டுங்கள். தகுதி சரிபார்க்கப்படும்.",
+    "Vote": "வாக்களி",
+    "Choose on the keypad, confirm with #, collect the slip.":
+        "கீபேடில் தேர்வு செய்து, # அழுத்தி உறுதி செய்து, சீட்டைப் பெறுங்கள்.",
+    "AT THE BOOTH": "வாக்குச்சாவடியில்",
+    "Tap. Choose. Confirm.": "தட்டுங்கள். தேர்வு செய்யுங்கள். உறுதி செய்யுங்கள்.",
+    "Scan your RFID card": "உங்கள் RFID அட்டையை ஸ்கேன் செய்யுங்கள்",
+    "Tap the card on the reader. Eligibility and the one-vote rule are checked instantly.":
+        "அட்டையை ரீடரில் தட்டுங்கள். தகுதியும் ஒரு வாக்கு விதியும் உடனே சரிபார்க்கப்படும்.",
+    "Choose and confirm": "தேர்வு செய்து உறுதி செய்யுங்கள்",
+    "Press your candidate's number on the keypad, then confirm with #.":
+        "கீபேடில் உங்கள் வேட்பாளரின் எண்ணை அழுத்தி, பின் # மூலம் உறுதி செய்யுங்கள்.",
+    "Collect your slip": "உங்கள் சீட்டைப் பெறுங்கள்",
+    "The slip shows a transaction ID and constituency, never who you voted for.":
+        "சீட்டில் பரிவர்த்தனை ஐடியும் தொகுதியும் மட்டுமே இருக்கும்; யாருக்கு வாக்களித்தீர்கள் என்பது ஒருபோதும் இருக்காது.",
+    # ---- login / super admin login
+    "Voter portal": "வாக்காளர் சேவை மையம்",
+    "Use your system Voter ID as username": "உங்கள் வாக்காளர் ஐடியையே பயனர் பெயராகப் பயன்படுத்துங்கள்",
+    "Track registration and requests": "பதிவு மற்றும் கோரிக்கைகளைக் கண்காணியுங்கள்",
+    "Apply for booth change or outstation voting": "வாக்குச்சாவடி மாற்றம் அல்லது வெளியூர் வாக்களிப்புக்கு விண்ணப்பியுங்கள்",
+    "Voter / administrator login": "வாக்காளர் / நிர்வாகி உள்நுழைவு",
+    "New voter?": "புதிய வாக்காளரா?",
+    "Register here": "இங்கே பதிவு செய்யுங்கள்",
+    "Only the super admin can open the control room": "சூப்பர் அட்மின் மட்டுமே கட்டுப்பாட்டு அறையைத் திறக்க முடியும்",
+    "Login opens only on the day after the election": "தேர்தலுக்கு மறுநாள் மட்டுமே உள்நுழைவு திறக்கும்",
+    "Counts are by candidate and constituency; votes are never linked to a voter":
+        "எண்ணிக்கை வேட்பாளர் மற்றும் தொகுதி வாரியாக; வாக்குகள் எந்த வாக்காளருடனும் இணைக்கப்படுவதில்லை",
+    "Super admin login": "சூப்பர் அட்மின் உள்நுழைவு",
+    "Control room login is open today.": "கட்டுப்பாட்டு அறை உள்நுழைவு இன்று திறந்துள்ளது.",
+    "It opens on the day after the election.": "தேர்தலுக்கு மறுநாள் திறக்கும்.",
+    "(the day after the election).": "(தேர்தலுக்கு மறுநாள்).",
+    "Login to control room": "கட்டுப்பாட்டு அறையில் உள்நுழை",
+    "Invalid super admin username or password.": "சூப்பர் அட்மின் பயனர் பெயர் அல்லது கடவுச்சொல் தவறு.",
+    "Super admin login is allowed only on the day after the election.":
+        "சூப்பர் அட்மின் உள்நுழைவு தேர்தலுக்கு மறுநாள் மட்டுமே அனுமதிக்கப்படும்.",
+    "Control room is only for the super admin. Please log in here.":
+        "கட்டுப்பாட்டு அறை சூப்பர் அட்மினுக்கு மட்டுமே. இங்கே உள்நுழையுங்கள்.",
+    "Control room is available only on the day after the election.":
+        "கட்டுப்பாட்டு அறை தேர்தலுக்கு மறுநாள் மட்டுமே கிடைக்கும்.",
+    "Please use the super admin login page.": "சூப்பர் அட்மின் உள்நுழைவு பக்கத்தைப் பயன்படுத்துங்கள்.",
+    "Please enter a correct Voter ID and password. Note that both fields may be case-sensitive.":
+        "சரியான வாக்காளர் ஐடி மற்றும் கடவுச்சொல்லை உள்ளிடுங்கள். இரண்டிலும் பெரிய/சிறிய எழுத்து வேறுபாடு இருக்கலாம்.",
+    "This field is required.": "இந்தப் புலம் அவசியம்.",
+    # ---- register
+    "Already a member?": "ஏற்கனவே உறுப்பினரா?",
+    "Sign in": "உள்நுழை",
+    "Sign up": "பதிவு செய்",
+    "Basic Details": "அடிப்படை விவரங்கள்",
+    "Contact Details": "தொடர்பு விவரங்கள்",
+    "Verification": "சரிபார்ப்பு",
+    "← Back": "← பின்செல்",
+    "Save & Continue": "சேமித்து தொடர்",
+    "Voter registration": "வாக்காளர் பதிவு",
+    "You must be 18 or older on the election date. Upload your Aadhaar card, 10th mark sheet and 12th mark sheet. The administrator will set your constituency from your Aadhaar address.":
+        "தேர்தல் நாளில் உங்களுக்கு 18 வயது அல்லது அதற்கு மேல் இருக்க வேண்டும். ஆதார் அட்டை, 10-ஆம் வகுப்பு மற்றும் 12-ஆம் வகுப்பு மதிப்பெண் சான்றிதழ்களைப் பதிவேற்றுங்கள். உங்கள் ஆதார் முகவரியின்படி நிர்வாகி தொகுதியை ஒதுக்குவார்.",
+    "Full name": "முழு பெயர்",
+    "Gender": "பாலினம்",
+    "Aadhaar card": "ஆதார் அட்டை",
+    "10th mark sheet": "10-ஆம் வகுப்பு மதிப்பெண் சான்றிதழ்",
+    "12th mark sheet": "12-ஆம் வகுப்பு மதிப்பெண் சான்றிதழ்",
+    "Mobile number (10 digits)": "மொபைல் எண் (10 இலக்கங்கள்)",
+    "Email (notifications are sent here)": "மின்னஞ்சல் (அறிவிப்புகள் இங்கே அனுப்பப்படும்)",
+    "I declare that I am an Indian citizen, the details are true, and I am not registered as a voter anywhere else.":
+        "நான் இந்தியக் குடிமகன்/குடிமகள் என்றும், விவரங்கள் உண்மை என்றும், வேறு எங்கும் வாக்காளராகப் பதிவு செய்யவில்லை என்றும் உறுதியளிக்கிறேன்.",
+    "Enter a 10-digit mobile number.": "10 இலக்க மொபைல் எண்ணை உள்ளிடுங்கள்.",
+    "Date of birth cannot be in the future.": "பிறந்த தேதி எதிர்காலமாக இருக்கக்கூடாது.",
+    "Passwords do not match.": "கடவுச்சொற்கள் பொருந்தவில்லை.",
+    "Enter a valid email address.": "சரியான மின்னஞ்சல் முகவரியை உள்ளிடுங்கள்.",
+    "Enter a valid date.": "சரியான தேதியை உள்ளிடுங்கள்.",
+    "Registration received.": "பதிவு பெறப்பட்டது.",
+    # ---- requests / forms
+    "Booth change request": "வாக்குச்சாவடி மாற்றக் கோரிக்கை",
+    "Name / address change": "பெயர் / முகவரி மாற்றம்",
+    "Register a complaint": "புகார் பதிவு செய்",
+    "Submit complaint": "புகாரைச் சமர்ப்பி",
+    "Send request": "கோரிக்கையை அனுப்பு",
+    "Outstation (temporary) voting request": "வெளியூர் (தற்காலிக) வாக்களிப்பு கோரிக்கை",
+    "Request sent to the administrator.": "கோரிக்கை நிர்வாகிக்கு அனுப்பப்பட்டது.",
+    "Complaint registered.": "புகார் பதிவு செய்யப்பட்டது.",
+    "Outstation voting request sent. You will be notified after review.":
+        "வெளியூர் வாக்களிப்பு கோரிக்கை அனுப்பப்பட்டது. பரிசீலனைக்குப் பின் உங்களுக்குத் தெரிவிக்கப்படும்.",
+    "What do you want to change?": "எதை மாற்ற விரும்புகிறீர்கள்?",
+    "New name / new address / reason for booth change": "புதிய பெயர் / புதிய முகவரி / வாக்குச்சாவடி மாற்றத்திற்கான காரணம்",
+    "New booth (for booth change, inside your constituency)": "புதிய வாக்குச்சாவடி (வாக்குச்சாவடி மாற்றத்திற்கு, உங்கள் தொகுதிக்குள்)",
+    "Proof (required for address change; optional for booth change)": "ஆதாரம் (முகவரி மாற்றத்திற்கு அவசியம்; வாக்குச்சாவடி மாற்றத்திற்கு விருப்பம்)",
+    "Reason for the booth change (for example health or distance)": "வாக்குச்சாவடி மாற்றத்திற்கான காரணம் (எ.கா. உடல்நலம் அல்லது தூரம்)",
+    "New booth (only booths of your own constituency)": "புதிய வாக்குச்சாவடி (உங்கள் தொகுதியின் வாக்குச்சாவடிகள் மட்டும்)",
+    "Proof (optional, for example a medical certificate)": "ஆதாரம் (விருப்பம், எ.கா. மருத்துவச் சான்றிதழ்)",
+    "New name / new address": "புதிய பெயர் / புதிய முகவரி",
+    "District where you want to vote": "நீங்கள் வாக்களிக்க விரும்பும் மாவட்டம்",
+    "Temp address": "தற்காலிக முகவரி",
+    "Proof": "ஆதாரம்",
+    "Enter the new value.": "புதிய மதிப்பை உள்ளிடுங்கள்.",
+    "Select the new booth.": "புதிய வாக்குச்சாவடியைத் தேர்ந்தெடுங்கள்.",
+    "Enter the reason (for example health or distance).": "காரணத்தை உள்ளிடுங்கள் (எ.கா. உடல்நலம் அல்லது தூரம்).",
+    "Upload an address proof (rent agreement / utility bill / Aadhaar).": "முகவரி ஆதாரத்தைப் பதிவேற்றுங்கள் (வாடகை ஒப்பந்தம் / மின் கட்டணம் / ஆதார்).",
+    "You already have a pending request of this type.": "இந்த வகை கோரிக்கை ஏற்கனவே நிலுவையில் உள்ளது.",
+    "There is no active election right now.": "இப்போது செயலில் உள்ள தேர்தல் இல்லை.",
+    "You already have a pending or approved outstation request for this election.":
+        "இந்தத் தேர்தலுக்கு உங்களுக்கு ஏற்கனவே நிலுவையில் அல்லது அனுமதிக்கப்பட்ட வெளியூர் கோரிக்கை உள்ளது.",
+    "Your registration is not approved yet. You can use this after the administrator verifies your age proof.":
+        "உங்கள் பதிவு இன்னும் அனுமதிக்கப்படவில்லை. நிர்வாகி உங்கள் வயது ஆதாரத்தைச் சரிபார்த்த பின் இதைப் பயன்படுத்தலாம்.",
+    "This account is not linked to a voter record.": "இந்தக் கணக்கு வாக்காளர் பதிவுடன் இணைக்கப்படவில்லை.",
+    # ---- dashboard
+    "Registration pending.": "பதிவு நிலுவையில் உள்ளது.",
+    "The administrator is verifying your documents (18+) and will set your constituency. Outstation and change requests open after approval.":
+        "நிர்வாகி உங்கள் ஆவணங்களைச் (18+) சரிபார்த்து தொகுதியை ஒதுக்குவார். அனுமதிக்குப் பின் வெளியூர் மற்றும் மாற்றக் கோரிக்கைகள் திறக்கப்படும்.",
+    "Registration rejected.": "பதிவு நிராகரிக்கப்பட்டது.",
+    "Vote recorded": "வாக்கு பதிவாகிவிட்டது",
+    "Not voted yet": "இன்னும் வாக்களிக்கவில்லை",
+    "Will be set by the administrator": "நிர்வாகி ஒதுக்குவார்",
+    "Home district": "சொந்த மாவட்டம்",
+    "You vote in": "நீங்கள் வாக்களிக்கும் இடம்",
+    "Outstation": "வெளியூர்",
+    "Polling booth": "வாக்குச்சாவடி",
+    "Any booth of your district": "உங்கள் மாவட்டத்தின் எந்த வாக்குச்சாவடியும்",
+    "RFID card": "RFID அட்டை",
+    "Not mapped yet. The administrator will map your card.": "இன்னும் இணைக்கப்படவில்லை. நிர்வாகி உங்கள் அட்டையை இணைப்பார்.",
+    "Date:": "தேதி:",
+    "How to vote / வாக்களிப்பது எப்படி": "வாக்களிக்கும் முறை",
+    "Outstation voting request": "வெளியூர் வாக்களிப்பு கோரிக்கை",
+    "Booth change requests": "வாக்குச்சாவடி மாற்றக் கோரிக்கைகள்",
+    "No booth change requests yet.": "இதுவரை வாக்குச்சாவடி மாற்றக் கோரிக்கைகள் இல்லை.",
+    "Outstation voting requests": "வெளியூர் வாக்களிப்பு கோரிக்கைகள்",
+    "No requests yet.": "இதுவரை கோரிக்கைகள் இல்லை.",
+    "Name / address change requests": "பெயர் / முகவரி மாற்றக் கோரிக்கைகள்",
+    "Complaints": "புகார்கள்",
+    "No complaints.": "புகார்கள் இல்லை.",
+    "Notifications": "அறிவிப்புகள்",
+    "No notifications.": "அறிவிப்புகள் இல்லை.",
+    # ---- control room
+    "Total votes": "மொத்த வாக்குகள்",
+    "Local votes": "உள்ளூர் வாக்குகள்",
+    "Other-place (outstation) votes": "வெளியிட (வெளியூர்) வாக்குகள்",
+    "RFID cards not mapped": "இணைக்கப்படாத RFID அட்டைகள்",
+    "Constituency-wise and candidate-wise counts": "தொகுதி வாரியான மற்றும் வேட்பாளர் வாரியான எண்ணிக்கை",
+    "WINNER": "வெற்றி",
+    "No candidates.": "வேட்பாளர்கள் இல்லை.",
+    "Winner:": "வெற்றியாளர்:",
+    "Nothing pending.": "நிலுவையில் எதுவும் இல்லை.",
+    "Approved booth slots": "அனுமதிக்கப்பட்ட வாக்குச்சாவடி நேரங்கள்",
+    "No approved slots.": "அனுமதிக்கப்பட்ட நேரங்கள் இல்லை.",
+    "No open complaints.": "திறந்த புகார்கள் இல்லை.",
+    # ---- how to vote (note only; the page is already bilingual)
+    "Watch the animation / அனிமேஷனைப் பாருங்கள்": "அனிமேஷனைப் பாருங்கள்",
+}
+
+_MONTHS = {"Jan": "ஜன.", "Feb": "பிப்.", "Mar": "மார்.", "Apr": "ஏப்.", "May": "மே", "Jun": "ஜூன்",
+           "Jul": "ஜூலை", "Aug": "ஆக.", "Sep": "செப்.", "Oct": "அக்.", "Nov": "நவ.", "Dec": "டிச."}
+
+
+def _month(m):
+    return f"{m.group(1)} {_MONTHS[m.group(2)]} {m.group(3)}"
+
+
+# Text that contains numbers / names: (regex, replacement). Applied in order.
+PATTERNS = [
+    (re.compile(r"Registration received\. Your Voter ID is (\S+?)\. Use it with your password to log in\."),
+     r"பதிவு பெறப்பட்டது. உங்கள் வாக்காளர் ஐடி \1. கடவுச்சொல்லுடன் இதைப் பயன்படுத்தி உள்நுழையுங்கள்."),
+    (re.compile(r"Registration received\. Your Voter ID is (\S+) - note it down, you need it to log in\. "
+                r"The administrator will verify your documents \(18\+\), set your constituency and then map your RFID card\."),
+     r"பதிவு பெறப்பட்டது. உங்கள் வாக்காளர் ஐடி \1 - இதைக் குறித்து வைத்துக்கொள்ளுங்கள், உள்நுழைய தேவை. "
+     r"நிர்வாகி உங்கள் ஆவணங்களைச் (18+) சரிபார்த்து, தொகுதியை ஒதுக்கி, பின் உங்கள் RFID அட்டையை இணைப்பார்."),
+    (re.compile(r"Your current booth: (.+?)\. You can choose another booth only inside your own constituency\. The administrator will approve it\."),
+     r"உங்கள் தற்போதைய வாக்குச்சாவடி: \1. உங்கள் சொந்தத் தொகுதிக்குள் மட்டுமே வேறு வாக்குச்சாவடியைத் தேர்ந்தெடுக்கலாம். நிர்வாகி அனுமதிப்பார்."),
+    (re.compile(r"You must be 18 or older on the election date \((\S+)\)\. You will be (\d+)\."),
+     r"தேர்தல் நாளில் (\1) உங்களுக்கு 18 வயது இருக்க வேண்டும். நீங்கள் \2 வயதாக இருப்பீர்கள்."),
+    (re.compile(r"Outstation requests must be made at least (\d+) days before the election \((\S+)\)\. The last day to apply was (\S+?)\."),
+     r"வெளியூர் கோரிக்கைகள் தேர்தலுக்கு (\2) குறைந்தது \1 நாட்களுக்கு முன் செய்ய வேண்டும். விண்ணப்பிக்க கடைசி நாள் \3."),
+    (re.compile(r"Apply at least (\d+) days before the election\. Maximum (\d+) voters from one district can be approved for each destination district\."),
+     r"தேர்தலுக்கு குறைந்தது \1 நாட்களுக்கு முன் விண்ணப்பியுங்கள். ஒரு மாவட்டத்திலிருந்து ஒவ்வொரு சென்றடையும் மாவட்டத்திற்கும் அதிகபட்சம் \2 வாக்காளர்கள் அனுமதிக்கப்படுவார்கள்."),
+    (re.compile(r"Login is closed\. It opens on"), "உள்நுழைவு மூடப்பட்டுள்ளது. இது திறக்கும் நாள்"),
+    (re.compile(r"refreshes every (\d+) s"), r"\1 வினாடிக்கு ஒருமுறை புதுப்பிக்கப்படும்"),
+    (re.compile(r"Local (\d+) · Other-place (\d+) · Turnout (\d+)% of (\d+) registered"),
+     r"உள்ளூர் \1 · வெளியிடம் \2 · வாக்குப்பதிவு \3% (பதிவு பெற்றவர் \4)"),
+    (re.compile(r"won by (\d+) votes?"), r"\1 வாக்கு வித்தியாசத்தில் வெற்றி"),
+    (re.compile(r"Tie: no single winner"), "சமநிலை: தனி வெற்றியாளர் இல்லை"),
+    (re.compile(r"No votes counted"), "வாக்குகள் எண்ணப்படவில்லை"),
+    (re.compile(r"Pending outstation requests \((\d+)\)"), r"நிலுவையில் உள்ள வெளியூர் கோரிக்கைகள் (\1)"),
+    (re.compile(r"Pending change requests \((\d+)\)"), r"நிலுவையில் உள்ள மாற்றக் கோரிக்கைகள் (\1)"),
+    (re.compile(r"Pending voter registrations - age check \((\d+)\)"), r"நிலுவையில் உள்ள வாக்காளர் பதிவுகள் - வயது சரிபார்ப்பு (\1)"),
+    (re.compile(r"Open complaints \((\d+)\)"), r"திறந்த புகார்கள் (\1)"),
+    (re.compile(r"Mapped \((.+?)\)"), r"இணைக்கப்பட்டது (\1)"),
+    (re.compile(r"\(current booth: (.+?)\)"), r"(தற்போதைய வாக்குச்சாவடி: \1)"),
+    (re.compile(r"^not assigned$"), "ஒதுக்கப்படவில்லை"),
+    (re.compile(r"(?<![\w.])(\d+) votes?\b"), r"\1 வாக்குகள்"),
+    (re.compile(r"\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})\b"), _month),
+    (re.compile(r"^No active election$"), "செயலில் உள்ள தேர்தல் இல்லை"),
+]
+
+_SKIP = re.compile(r"(<script\b.*?</script>|<style\b.*?</style>|<svg\b.*?</svg>|<!--.*?-->)", re.S | re.I)
+_TAG = re.compile(r"(<[^>]+>)")
+_ATTR = re.compile(r'\b(placeholder|title|aria-label|alt)="([^"]*)"')
+
+
+def translate_text(text):
+    """Translate one piece of visible text. Unknown text is returned unchanged."""
+    plain = html.unescape(text)
+    core = " ".join(plain.split())
+    if not core or not re.search(r"[A-Za-z]", core):
+        return text
+    lead = plain[: len(plain) - len(plain.lstrip())]
+    trail = plain[len(plain.rstrip()):]
+    hit = DICT.get(core)
+    if hit is None:
+        new = core
+        for rx, rep in PATTERNS:
+            new = rx.sub(rep, new)
+        if new == core:
+            return text
+        hit = new
+    return html.escape(lead + hit + trail, quote=False)
+
+
+def _tag(tag):
+    def fix(m):
+        out = translate_text(m.group(2))
+        return f'{m.group(1)}="{out}"' if out != m.group(2) else m.group(0)
+
+    return _ATTR.sub(fix, tag)
+
+
+def translate_html(page):
+    parts = _SKIP.split(page)
+    for i in range(0, len(parts), 2):          # odd parts are the skipped script / style / svg blocks
+        pieces = _TAG.split(parts[i])
+        for j, piece in enumerate(pieces):
+            if j % 2:                           # a tag
+                pieces[j] = _tag(piece)
+            else:                               # visible text
+                pieces[j] = translate_text(piece)
+        parts[i] = "".join(pieces)
+    return "".join(parts)
+
+
+class LanguageMiddleware:
+    SKIP_PREFIXES = ("/admin/", "/api/", "/static/", "/media/", "/lang/")
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if request.path.startswith(self.SKIP_PREFIXES):
+            return response
+        if not hasattr(request, "session") or request.session.get("lang") != "ta":
+            return response
+        if response.streaming or "text/html" not in response.get("Content-Type", ""):
+            return response
+        charset = response.charset or "utf-8"
+        response.content = translate_html(response.content.decode(charset)).encode(charset)
+        if response.has_header("Content-Length"):
+            response["Content-Length"] = str(len(response.content))
+        response["Content-Language"] = "ta"
+        return response
+
+
+def set_language(request, code):
+    if code in ("en", "ta"):
+        request.session["lang"] = code
+    nxt = request.GET.get("next", "")
+    if not url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}):
+        nxt = "/"
+    return redirect(nxt)

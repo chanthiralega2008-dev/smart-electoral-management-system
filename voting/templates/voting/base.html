@@ -1,5 +1,5 @@
 {% load static %}<!doctype html>
-<html lang="en">
+<html lang="{% if request.session.lang == 'ta' %}ta{% else %}en{% endif %}">
 <head>
   <script>document.documentElement.classList.add("js");</script>
   <meta charset="utf-8">
@@ -36,6 +36,11 @@
         </ul>
         {% endwith %}
         <div class="d-flex gap-2 align-items-center nav-actions">
+          {% if request.session.lang == 'ta' %}
+            <a class="btn btn-sm btn-outline-primary lang-switch" href="{% url 'set_language' 'en' %}?next={{ request.get_full_path|urlencode }}"><i class="bi bi-translate"></i> English</a>
+          {% else %}
+            <a class="btn btn-sm btn-outline-primary lang-switch tamil" href="{% url 'set_language' 'ta' %}?next={{ request.get_full_path|urlencode }}"><i class="bi bi-translate"></i> தமிழ்</a>
+          {% endif %}
           {% if user.is_authenticated %}
             <span class="who"><i class="bi bi-person-circle"></i> {{ user.username }}</span>
             <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">Logout</button></form>

@@ -8,6 +8,7 @@ from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
 
+from . import alerts as alert_service
 from .models import Booth, VoteLog
 from .services import get_active_election
 
@@ -47,6 +48,7 @@ def _data():
         "election": election.name if election else "",
         "booths": out,
         "totals": totals,
+        "alerts": alert_service.summary(),
         "updated": timezone.localtime().strftime("%I:%M:%S %p"),
     }
 

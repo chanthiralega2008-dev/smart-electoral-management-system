@@ -380,3 +380,46 @@ class Notification(models.Model):
 
     def __str__(self):
         return f"{self.voter.voter_id}: {self.message[:40]}"
+
+
+class ScanAlert(models.Model):
+    """A card scan the booth machine refused. Shown to the administrator as a security alert."""
+
+    KIND_CHOICES = [
+        ("DOUBLE_VOTE", "Double-vote attempt"),
+        ("WRONG_BOOTH", "Wrong booth"),
+        ("UNKNOWN_CARD", "Unknown card"),
+        ("OTHER", "Other refusal"),
+    ]
+    kind = models.CharField(max_length=15, choices=KIND_CHOICES)
+    code = models.CharField(max_length=20)
+    booth = models.ForeignKey(Booth, on_delete=models.SET_NULL, null=True, blank=True, related_name="alerts")
+    voter = models.ForeignKey(Voter, on_delete=models.SET_NULL, null=True, blank=True, related_name="alerts")
+    uid = models.CharField(max_length=20, blank=True)
+    message = models.CharField(max_length=200, blank=True)
+    resolved = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} at {self.booth}"
+
+
+class AdminActivity(models.Model):
+    """Audit trail: which administrator did what."""
+
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    username = models.CharField(max_length=150)
+    action = models.CharField(max_length=60)
+    target = models.CharField(max_length=200, blank=True)
+    detail = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name_plural = "admin activities"
+
+    def __str__(self):
+        return f"{self.username}: {self.action} {self.target}"

@@ -1,7 +1,19 @@
 {% extends "admin/index.html" %}
+{% load alerts %}
 {% block content %}
-<div style="margin-bottom:22px">
+{% scan_alert_summary as al %}
+<div style="margin-bottom:22px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
   <a href="{% url 'booth_turnout' %}" style="display:inline-block;background:#a0592b;color:#fff;border-radius:999px;padding:11px 24px;font-weight:600;text-decoration:none">&#9679; Live booth turnout (Male / Female)</a>
+  <a href="{% url 'admin:voting_scanalert_changelist' %}" style="display:inline-block;background:#2b1d14;color:#fff;border-radius:999px;padding:11px 24px;font-weight:600;text-decoration:none">&#9888; Security alerts</a>
+  <a href="{% url 'admin:voting_adminactivity_changelist' %}" style="display:inline-block;background:#2b1d14;color:#fff;border-radius:999px;padding:11px 24px;font-weight:600;text-decoration:none">&#128221; Admin activity log</a>
 </div>
+{% if al.total %}
+<a href="{% url 'admin:voting_scanalert_changelist' %}?resolved__exact=0" style="display:block;margin-bottom:22px;text-decoration:none;border-radius:16px;padding:16px 22px;color:#fff;background:{% if al.double %}#b3261e{% else %}#c77700{% endif %};box-shadow:0 6px 20px rgba(43,29,20,.15)">
+  <b style="font-size:16px">&#9888; {% if al.double %}{{ al.double }} double-vote attempt{{ al.double|pluralize }}{% else %}Unresolved scan alerts{% endif %}</b>
+  <span style="display:block;margin-top:4px;font-size:13px;opacity:.95">
+    Double-vote: {{ al.double }} &middot; Wrong booth: {{ al.wrong }} &middot; Unknown card: {{ al.unknown }} &middot; Other: {{ al.other }} &mdash; click to review
+  </span>
+</a>
+{% endif %}
 {{ block.super }}
 {% endblock %}

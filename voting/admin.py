@@ -3,6 +3,7 @@ from django.utils import timezone
 from django.utils.html import format_html
 
 from .models import (
+    AdminActivity,
     Booth,
     Candidate,
     ChangeRequest,
@@ -11,11 +12,13 @@ from .models import (
     District,
     Election,
     Notification,
+    ScanAlert,
     TempVotingRequest,
     Vote,
     VoteLog,
     Voter,
 )
+from .audit import log_activity
 from .services import get_active_election, notify
 
 admin.site.site_header = "Smart Electoral Management - Administrator"
@@ -63,6 +66,13 @@ class VoterAdmin(admin.ModelAdmin):
     search_fields = ["voter_id", "name", "phone", "rfid_uid"]
     actions = ["approve_registrations", "reject_registrations"]
 
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if change:
+            tracked = [f for f in ("rfid_uid", "constituency", "booth", "registration_status") if f in form.changed_data]
+            if tracked:
+                log_activity(request, "Updated voter", obj, "Changed: " + ", ".join(tracked))
+
     @admin.display(description="Age on election day")
     def age_on_election(self, obj):
         election = get_active_election()
@@ -91,6 +101,7 @@ class VoterAdmin(admin.ModelAdmin):
         for voter in queryset.exclude(registration_status="approved"):
             try:
                 voter.approve_registration()
+                log_activity(request, "Approved voter registration", voter, f"Constituency: {voter.constituency}, booth: {voter.booth}")
                 done += 1
             except ValueError as exc:
                 self.message_user(request, str(exc), level=messages.ERROR)
@@ -102,6 +113,7 @@ class VoterAdmin(admin.ModelAdmin):
         done = 0
         for voter in queryset.filter(registration_status="pending"):
             voter.reject_registration("Age proof could not be verified.")
+            log_activity(request, "Rejected voter registration", voter, "Age proof could not be verified.")
             done += 1
         self.message_user(request, f"{done} registration(s) rejected.", level=messages.WARNING)
 
@@ -117,6 +129,7 @@ class _DecisionAdmin(admin.ModelAdmin):
         for obj in queryset.filter(status="pending"):
             try:
                 obj.approve()
+                log_activity(request, f"Approved {obj._meta.verbose_name}", obj)
                 done += 1
             except ValueError as exc:
                 self.message_user(request, f"{obj}: {exc}", level=messages.ERROR)
@@ -128,6 +141,7 @@ class _DecisionAdmin(admin.ModelAdmin):
         done = 0
         for obj in queryset.filter(status="pending"):
             obj.reject("Please contact the administrator.")
+            log_activity(request, f"Rejected {obj._meta.verbose_name}", obj)
             done += 1
         self.message_user(request, f"{done} request(s) rejected.", level=messages.WARNING)
 
@@ -181,6 +195,7 @@ class ComplaintAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
         if change and "reply" in form.changed_data and obj.reply:
             notify(obj.voter, f"Reply to your complaint '{obj.subject}': {obj.reply}")
+            log_activity(request, "Replied to complaint", obj)
 
 
 @admin.register(Notification)
@@ -202,3 +217,49 @@ class VoteLogAdmin(admin.ModelAdmin):
     def has_change_permission(self, request, obj=None):
         return False
 
+
+
+@admin.register(ScanAlert)
+class ScanAlertAdmin(admin.ModelAdmin):
+    """Refused booth scans: wrong booth, double-vote attempts, unknown cards."""
+
+    list_display = ["created_at", "alert", "booth", "voter", "uid", "message", "resolved"]
+    list_filter = ["resolved", "kind", "booth"]
+    search_fields = ["uid", "voter__voter_id", "voter__name"]
+    actions = ["mark_resolved"]
+
+    @admin.display(description="Alert", ordering="kind")
+    def alert(self, obj):
+        colour = {"DOUBLE_VOTE": "#b3261e", "WRONG_BOOTH": "#c77700"}.get(obj.kind, "#6f6256")
+        return format_html('<b style="color:{}">{}</b>', colour, obj.get_kind_display())
+
+    @admin.action(description="Mark selected alerts as resolved")
+    def mark_resolved(self, request, queryset):
+        count = queryset.filter(resolved=False).update(resolved=True)
+        if count:
+            log_activity(request, "Resolved scan alerts", f"{count} alert(s)")
+        self.message_user(request, f"{count} alert(s) marked as resolved.", level=messages.SUCCESS)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(AdminActivity)
+class AdminActivityAdmin(admin.ModelAdmin):
+    """Audit trail. Read-only so nobody can edit the history."""
+
+    list_display = ["created_at", "username", "action", "target", "detail"]
+    list_filter = ["action", "username"]
+    search_fields = ["username", "target", "detail"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

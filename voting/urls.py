@@ -1,7 +1,7 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from . import api, superadmin, views
+from . import api, superadmin, translate, views
 from .forms import VoterLoginForm
 
 urlpatterns = [
@@ -17,6 +17,7 @@ urlpatterns = [
     path("control-room/", views.control_room, name="control_room"),
     path("superadmin/login/", superadmin.superadmin_login, name="superadmin_login"),
     path("superadmin/logout/", superadmin.superadmin_logout, name="superadmin_logout"),
+    path("lang/<str:code>/", translate.set_language, name="set_language"),
     path("api/scan/", api.scan, name="api_scan"),
     path("api/vote/", api.vote, name="api_vote"),
 ]
