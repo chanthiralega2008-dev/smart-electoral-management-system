@@ -1,0 +1,26 @@
+{% extends "voting/base.html" %}
+{% block title %}Application received{% endblock %}
+{% block content %}
+<style>
+  .ad-wrap{max-width:560px;margin:2rem auto}
+  .ad-card{background:#fff;border:1px solid var(--line);border-radius:28px;box-shadow:0 20px 50px rgba(43,29,20,.12);padding:2.2rem 2rem;text-align:center}
+  .ad-ic{width:64px;height:64px;border-radius:50%;background:#dd9150;color:#fff;display:flex;align-items:center;justify-content:center;font-size:2rem;margin:0 auto 1rem}
+  .ad-card h1{font-family:"Oswald",sans-serif;text-transform:uppercase;font-size:1.6rem;letter-spacing:.04em;margin-bottom:.4rem}
+  .ad-id-label{font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-top:1.4rem}
+  .ad-id{font-family:"Oswald",sans-serif;font-size:2.4rem;letter-spacing:.12em;color:var(--brown);background:#f6f1ea;border-radius:18px;padding:.5rem 1rem;display:inline-block;margin:.4rem 0 1rem;user-select:all}
+  .ad-wait{display:flex;gap:.7rem;align-items:flex-start;text-align:left;background:#fff4e5;border:1px solid #dd9150;color:#6b3d14;border-radius:16px;padding:.9rem 1.1rem;font-size:.92rem}
+  .ad-wait i{font-size:1.3rem;color:#dd9150}
+  .ad-actions{margin-top:1.4rem;display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap}
+</style>
+<div class="ad-wrap"><div class="ad-card">
+  <div class="ad-ic"><i class="bi bi-check-lg"></i></div>
+  <h1>Application received</h1>
+  <div class="ad-id-label">Your Voter ID</div>
+  <div class="ad-id">{{ voter_id }}</div>
+  <div class="ad-wait"><i class="bi bi-hourglass-split"></i><div>Note down this Voter ID. Wait for approval. You can log in only after the administrator verifies your documents.</div></div>
+  <div class="ad-actions">
+    <a class="btn btn-primary" href="{% url 'login' %}">Go to login</a>
+    <a class="btn btn-outline-primary" href="{% url 'home' %}">Home</a>
+  </div>
+</div></div>
+{% endblock %}

@@ -1,0 +1,28 @@
+<section class="hp-sec hp-demo" id="hpDemo">
+  <div class="hp-demo-copy reveal">
+    <span class="hp-kicker">TRY IT YOURSELF</span>
+    <h2 class="hp-h2">Practice on the booth machine</h2>
+    <p class="hp-p">This is a practice machine with demo candidates. No vote is recorded.</p>
+    <ol class="hp-tips">
+      <li><b>1</b>Tap the card on the reader.</li>
+      <li><b>2</b>Press a candidate number.</li>
+      <li><b>3</b>Press # to confirm, or * to go back.</li>
+    </ol>
+    <div class="hp-hint" id="demoHint" aria-live="polite"></div>
+  </div>
+
+  <div class="hp-machine-wrap reveal d1">
+    <div class="hp-machine" id="demo">
+      <div class="hp-m-top"><span class="hp-m-led g" id="ledG"></span><span class="hp-m-led r" id="ledR"></span><em>DEMO</em></div>
+      <div class="hp-lcd" id="demoLcd" aria-live="polite"><div></div><div></div><div></div><div></div></div>
+      <button type="button" class="hp-reader" id="demoReader" aria-label="Tap the card"><i class="bi bi-wifi"></i><span class="hp-mini-card"><i class="bi bi-credit-card-2-front"></i></span></button>
+      <div class="hp-keys" id="demoKeys">
+        <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+        <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+        <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+        <button type="button" data-k="*">*</button><button type="button" data-k="0">0</button><button type="button" data-k="#" class="hash">#</button>
+      </div>
+      <div class="hp-slipbox"><div class="hp-slipbox-slot"></div><div class="hp-slipbox-paper" id="demoSlip"><b>DEMO SLIP</b><span id="demoTxn">--</span><span>Constituency: Demo</span></div></div>
+    </div>
+  </div>
+</section>

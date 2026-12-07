@@ -8,7 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
 from django.shortcuts import redirect, render
 
-from .forms import ChangeRequestForm, ComplaintForm, RegisterForm, TempRequestForm
+from .forms import ChangeRequestForm, ComplaintForm, ExistingVoterRegisterForm, RegisterForm, TempRequestForm
 from .guide import GUIDE_STEPS
 from .models import (
     Candidate,
@@ -68,22 +68,45 @@ def register(request):
     form = RegisterForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
         voter = form.save()
-        login(request, voter.user)
         from .services import notify
 
         notify(voter, f"Registration received. Your Voter ID is {voter.voter_id}. Use it with your password to log in.")
-        messages.success(
-            request,
-            f"Registration received. Your Voter ID is {voter.voter_id} - note it down, you need it to log in. "
-            "The administrator will verify your documents (18+), set your constituency and then map your RFID card.",
-        )
-        return redirect("dashboard")
+        request.session["applied_voter_id"] = voter.voter_id
+        return redirect("apply_done")
     return render(
         request,
         "voting/form_page.html",
-        {"form": form, "title": "Voter registration", "button": "Register", "multipart": True,
+        {"form": form, "title": "Voter application", "button": "Apply", "multipart": True,
          "help": "You must be 18 or older on the election date. Upload your Aadhaar card, 10th mark sheet and 12th mark sheet. The administrator will set your constituency from your Aadhaar address."},
     )
+
+
+def register_existing(request):
+    """People who already have a voter ID register with it. The administrator approves before login."""
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+    form = ExistingVoterRegisterForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        voter = form.save()
+        from .services import notify
+
+        notify(voter, f"Registration received. Your Voter ID is {voter.voter_id}. Use it with your password to log in.")
+        request.session["applied_voter_id"] = voter.voter_id
+        return redirect("apply_done")
+    booth_map = {str(b.pk): (b.constituency_id or "") for b in form.fields["booth"].queryset}
+    district_booths = {str(b.pk): b.district_id for b in form.fields["booth"].queryset if b.constituency_id is None}
+    const_district = {str(c.pk): c.district_id for c in form.fields["constituency"].queryset}
+    return render(request, "voting/register_existing.html", {
+        "form": form, "booth_map": booth_map, "district_booths": district_booths, "const_district": const_district,
+    })
+
+
+def apply_done(request):
+    """Shown right after applying: only the Voter ID and the wait-for-approval note."""
+    voter_id = request.session.get("applied_voter_id")
+    if not voter_id:
+        return redirect("home")
+    return render(request, "voting/apply_done.html", {"voter_id": voter_id})
 
 
 @voter_required

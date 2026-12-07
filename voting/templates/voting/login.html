@@ -1,6 +1,16 @@
 {% extends "voting/base.html" %}
 {% block title %}Login{% endblock %}
 {% block content %}
+<style>
+  .login-notice{display:flex;gap:.9rem;align-items:flex-start;border-radius:18px;padding:1rem 1.2rem;margin-bottom:1.1rem;border:1px solid}
+  .login-notice i{font-size:1.6rem;line-height:1}
+  .login-notice strong{display:block;font-size:1rem;margin-bottom:.15rem}
+  .login-notice p{margin:0;font-size:.9rem}
+  .login-notice.pending{background:#fff4e5;border-color:#dd9150;color:#6b3d14}
+  .login-notice.pending i{color:#dd9150}
+  .login-notice.rejected{background:#fdecea;border-color:#e3a39d;color:#7a1f18}
+  .login-notice.rejected i{color:#b3261e}
+</style>
 <div class="auth-wrap"><div class="row g-0">
   <div class="col-md-5">
     <div class="auth-side">
@@ -17,7 +27,12 @@
   <div class="card auth-card"><div class="card-header">Voter / administrator login</div>
   <div class="card-body p-4">
     <form method="post">{% csrf_token %}
-      {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+      {% if form.account_notice %}
+        <div class="login-notice {{ form.account_notice.kind }}">
+          <i class="bi {% if form.account_notice.kind == 'pending' %}bi-hourglass-split{% else %}bi-x-octagon{% endif %}"></i>
+          <div><strong>{{ form.account_notice.title }}</strong><p>{{ form.account_notice.text }}</p></div>
+        </div>
+      {% elif form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
       {% for field in form %}
         <div class="mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
         {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
@@ -25,7 +40,7 @@
       <input type="hidden" name="next" value="{{ next }}">
       <button class="btn btn-primary w-100">Login</button>
     </form>
-    <p class="text-center mt-3 mb-0">New voter? <a href="{% url 'register' %}">Register here</a></p>
+    <p class="text-center mt-3 mb-0">New voter? <a href="{% url 'register_existing' %}">Register here</a></p>
   </div></div>
   </div>
 </div></div>

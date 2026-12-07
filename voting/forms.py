@@ -27,8 +27,26 @@ class VoterLoginForm(BootstrapMixin, AuthenticationForm):
         self.fields["username"].label = "Voter ID"
         self._style()
 
+    account_notice = None
+
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)
+        voter = getattr(user, "voter", None)
+        if voter is not None and voter.registration_status == "pending":
+            self.account_notice = {
+                "kind": "pending",
+                "title": "Application under review",
+                "text": "Your application is waiting for approval. You can log in after the administrator verifies your documents.",
+            }
+            raise forms.ValidationError(self.account_notice["text"], code="not_approved")
+        if voter is not None and voter.registration_status == "rejected":
+            note = (voter.registration_note or "").strip()
+            self.account_notice = {
+                "kind": "rejected",
+                "title": "Application not approved",
+                "text": "Your application was not approved. " + (note + " " if note else "") + "Please contact the administrator.",
+            }
+            raise forms.ValidationError(self.account_notice["text"], code="rejected")
         if user.groups.filter(name="ControlRoomAdmin").exists():
             raise forms.ValidationError("Please use the super admin login page.", code="invalid_login")
 
@@ -92,6 +110,54 @@ class RegisterForm(BootstrapMixin, forms.Form):
         )
 
 
+class ExistingVoterRegisterForm(BootstrapMixin, forms.Form):
+    """For people who already hold a voter ID: they register with it, choose constituency and booth,
+    and the administrator approves before they can log in."""
+
+    voter_id = forms.RegexField(regex=r"^[A-Za-z0-9/-]{6,20}$", label="Your existing Voter ID",
+                                error_messages={"invalid": "Enter your Voter ID (6 to 20 letters or digits)."})
+    name = forms.CharField(max_length=80, label="Full name")
+    aadhaar_card = forms.FileField(label="Aadhaar card")
+    constituency = forms.ModelChoiceField(queryset=Constituency.objects.select_related("district"), label="Constituency")
+    booth = forms.ModelChoiceField(queryset=Booth.objects.select_related("district", "constituency"), label="Booth")
+    password1 = forms.CharField(widget=forms.PasswordInput, label="Password")
+    password2 = forms.CharField(widget=forms.PasswordInput, label="Confirm password")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["booth"].label_from_instance = lambda b: f"{b.name} - {b.constituency or b.district.name}"
+        self._style()
+
+    def clean_voter_id(self):
+        vid = self.cleaned_data["voter_id"].strip().upper()
+        if Voter.objects.filter(voter_id__iexact=vid).exists() or User.objects.filter(username__iexact=vid).exists():
+            raise forms.ValidationError("This Voter ID is already registered. Please log in.")
+        return vid
+
+    def clean(self):
+        data = super().clean()
+        c, b = data.get("constituency"), data.get("booth")
+        if c and b and not (b.constituency_id == c.pk or (b.constituency_id is None and b.district_id == c.district_id)):
+            self.add_error("booth", "This booth does not belong to the selected constituency.")
+        if data.get("password1") and data.get("password1") != data.get("password2"):
+            self.add_error("password2", "Passwords do not match.")
+        if data.get("password1"):
+            try:
+                password_validation.validate_password(data["password1"])
+            except forms.ValidationError as exc:
+                self.add_error("password1", exc)
+        return data
+
+    def save(self):
+        d = self.cleaned_data
+        user = User.objects.create_user(username=d["voter_id"], password=d["password1"])
+        return Voter.objects.create(
+            user=user, voter_id=d["voter_id"], name=d["name"], phone="", address="",
+            constituency=d["constituency"], booth=d["booth"], aadhaar_card=d["aadhaar_card"],
+            registration_status="pending", registration_type="existing",
+        )
+
+
 class ChangeRequestForm(BootstrapMixin, forms.ModelForm):
     """Name change, address change and booth change (booth change stays inside the voter's constituency)."""
 
@@ -128,11 +194,6 @@ class ChangeRequestForm(BootstrapMixin, forms.ModelForm):
             self.fields["kind"].choices = [("", "---------")] + [c for c in ChangeRequest.KIND_CHOICES if c[0] != "booth"]
             self.fields["new_value"].label = "New name / new address"
             self.fields["new_value"].help_text = ""
-            # name and address changes: Aadhaar card (PDF) is compulsory, nothing else is accepted
-            self.fields["proof"].required = True
-            self.fields["proof"].label = "Aadhaar card (PDF only, required)"
-            self.fields["proof"].help_text = "Upload your Aadhaar card as a PDF. Needed for both name and address change."
-            self.fields["proof"].widget.attrs["accept"] = "application/pdf,.pdf"
         self._style()
 
     def clean(self):
@@ -149,19 +210,9 @@ class ChangeRequestForm(BootstrapMixin, forms.ModelForm):
                 self.add_error("new_value", "Enter the reason (for example health or distance).")
         if kind == "address" and not data.get("proof"):
             self.add_error("proof", "Upload an address proof (rent agreement / utility bill / Aadhaar).")
-        if self.mode == "profile" and data.get("proof"):
-            self._check_pdf(data["proof"])
         if ChangeRequest.objects.filter(voter=self.voter, kind=kind, status="pending").exists():
             raise forms.ValidationError("You already have a pending request of this type.")
         return data
-
-    def _check_pdf(self, upload):
-        """Only a real PDF file is accepted as the Aadhaar card."""
-        name = (getattr(upload, "name", "") or "").lower()
-        head = upload.read(5)
-        upload.seek(0)
-        if not name.endswith(".pdf") or head != b"%PDF-":
-            self.add_error("proof", "Upload your Aadhaar card as a PDF file only.")
 
     def save(self, commit=True):
         obj = super().save(commit=False)

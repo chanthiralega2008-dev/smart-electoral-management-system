@@ -1,3 +1,4 @@
+from django.views.generic import TemplateView
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
@@ -5,9 +6,12 @@ from . import api, superadmin, translate, views
 from .forms import VoterLoginForm
 
 urlpatterns = [
+    path("experience/", TemplateView.as_view(template_name="voting/story.html"), name="story"),
     path("", views.home, name="home"),
     path("how-to-vote/", views.how_to_vote, name="how_to_vote"),
     path("register/", views.register, name="register"),
+    path("register/existing/", views.register_existing, name="register_existing"),
+    path("apply/done/", views.apply_done, name="apply_done"),
     path("login/", auth_views.LoginView.as_view(template_name="voting/login.html", authentication_form=VoterLoginForm), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("dashboard/", views.dashboard, name="dashboard"),

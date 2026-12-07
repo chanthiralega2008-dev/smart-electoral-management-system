@@ -1,0 +1,79 @@
+{# Home hero: clean modern landing. Presentation only. #}
+<i class="hx-progress" id="hxProg" aria-hidden="true"></i>
+<section class="hx" id="hpStory">
+  <div class="hx-bg" aria-hidden="true"><i class="hx-blob b1"></i><i class="hx-blob b2"></i><i class="hx-dots"></i></div>
+  <div class="hx-grid">
+    <div class="hx-copy">
+      <p class="hx-pill hx-up" style="--i:0"><span class="hx-dot"></span>Smart Electoral Management</p>
+      <h1 class="hx-title hx-up" style="--i:1">Every vote, counted.</h1>
+      <p class="hx-lead hx-up" style="--i:2">Register once, tap your RFID card at the booth and cast a secret ballot. Admins verify every step, and the final count opens only on the day after the election. Simple, secure and transparent.</p>
+      <div class="hp-actions hx-up" style="--i:3">
+        {% if request.user.is_authenticated %}
+          {% if not user.is_staff and not is_superadmin %}<a class="hp-btn hp-btn-main" href="{% url 'dashboard' %}">My dashboard <i class="bi bi-arrow-right"></i></a>{% endif %}
+        {% else %}
+          <a class="hp-btn hp-btn-main" href="{% url 'register' %}">Apply now <i class="bi bi-arrow-right"></i></a>
+          <a class="hp-btn hp-btn-line" href="{% url 'register_existing' %}">Register with Voter ID</a>
+          <a class="hp-btn hp-btn-ghost" href="{% url 'login' %}">Login</a>
+        {% endif %}
+      </div>
+      <div class="hx-el hx-up" style="--i:4" id="stElec">
+      {% if election %}
+        <div class="hp-elec-l">Election</div>
+        <div class="hp-elec-t">{{ election.name }}</div>
+        <div class="hp-elec-d"><i class="bi bi-calendar-event"></i> {{ election.vote_date|date:"d M Y" }}</div>
+        <div class="hp-count" id="hpCount" data-date="{{ election.vote_date|date:'Y-m-d' }}">
+          <span><b data-k="d">--</b><em>Days</em></span><span><b data-k="h">--</b><em>Hours</em></span><span><b data-k="m">--</b><em>Mins</em></span><span><b data-k="s">--</b><em>Secs</em></span>
+        </div>
+      {% else %}
+        <div class="hp-elec-l">Election</div>
+        <div class="hp-elec-t">No active election</div>
+        <div class="hp-elec-d">Check back soon</div>
+      {% endif %}
+      </div>
+    </div>
+
+    <div class="hx-stage" id="hxStage" aria-hidden="true">
+      <div class="hx-l hx-l0" style="--d:.3"><i class="hx-disc"></i><i class="hx-ring"></i><i class="hx-orb o1"><b></b></i><i class="hx-orb o2"><b></b></i></div>
+
+      <div class="hx-l hx-lm" style="--d:1">
+        <div class="hx-mach">
+          <div class="hx-mt"><i class="hx-led g"></i><i class="hx-led r"></i></div>
+          <div class="hx-lcd"><i class="w1"></i><i class="w2"></i><i class="w3"></i><i class="w4"></i></div>
+          <div class="hx-rd"><i class="bi bi-wifi"></i><span class="hx-card"><i class="bi bi-credit-card-2-front"></i></span></div>
+          <div class="hx-keys"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="hx-slot"><span class="hx-slip"><b></b><b></b><b></b></span></div>
+        </div>
+      </div>
+
+      <div class="hx-l hx-ls" style="--d:1.7">
+        <div class="hx-status">
+          <p class="hx-st-h">Your application</p>
+          <ul>
+            <li class="s1"><span class="hx-tk"><i class="bi bi-check-lg"></i></span>Apply online</li>
+            <li class="s2"><span class="hx-tk"><i class="bi bi-check-lg"></i></span>Get verified</li>
+            <li class="s3"><span class="hx-tk"><i class="bi bi-check-lg"></i></span>Link your RFID card</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="hx-l hx-lb" style="--d:2">
+        <div class="hx-box3d">
+          <div class="hx-bx"><i class="f fr"></i><i class="f bk"></i><i class="f lf"></i><i class="f rt"></i><i class="f tp"><b></b></i><i class="f bt"></i></div>
+          <span class="hx-drop"></span><span class="hx-drop d2"></span>
+        </div>
+      </div>
+
+      <div class="hx-l hx-lc1" style="--d:2.2"><span class="hx-chip"><i class="bi bi-lock-fill"></i>Secret ballot</span></div>
+      <div class="hx-l hx-lc2" style="--d:1.4"><span class="hx-chip alt"><i class="bi bi-credit-card-2-front"></i>One card, one vote</span></div>
+      <div class="hx-l hx-lc3" style="--d:2.6"><span class="hx-chip"><i class="bi bi-bar-chart-fill"></i>Next-day results</span></div>
+    </div>
+  </div>
+
+  <div class="hx-feats">
+    <article class="hx-f hx-up" style="--i:5"><span class="hx-fi"><i class="bi bi-lock"></i></span><div><h3>Secret ballot</h3><p>No link to the voter</p><em>Anonymous</em></div></article>
+    <article class="hx-f hx-up" style="--i:6"><span class="hx-fi"><i class="bi bi-credit-card-2-front"></i></span><div><h3>One card, one vote</h3><p>Repeat scans blocked</p><em>Alert</em></div></article>
+    <article class="hx-f hx-up" style="--i:7"><span class="hx-fi"><i class="bi bi-geo-alt"></i></span><div><h3>Outstation voting</h3><p>Apply in advance</p><em>30 days</em></div></article>
+    <article class="hx-f hx-up" style="--i:8"><span class="hx-fi"><i class="bi bi-bar-chart"></i></span><div><h3>Next-day results</h3><p>Super admin only</p><em>Day +1</em></div></article>
+  </div>
+</section>
+<div class="hx-marq" aria-hidden="true"><div class="hx-track"><span><i class="bi bi-lock-fill"></i>Secret ballot</span><span><i class="bi bi-credit-card-2-front"></i>One card, one vote</span><span><i class="bi bi-geo-alt-fill"></i>Outstation voting</span><span><i class="bi bi-bar-chart-fill"></i>Next-day results</span><span><i class="bi bi-lock-fill"></i>Secret ballot</span><span><i class="bi bi-credit-card-2-front"></i>One card, one vote</span><span><i class="bi bi-geo-alt-fill"></i>Outstation voting</span><span><i class="bi bi-bar-chart-fill"></i>Next-day results</span><span><i class="bi bi-lock-fill"></i>Secret ballot</span><span><i class="bi bi-credit-card-2-front"></i>One card, one vote</span><span><i class="bi bi-geo-alt-fill"></i>Outstation voting</span><span><i class="bi bi-bar-chart-fill"></i>Next-day results</span><span><i class="bi bi-lock-fill"></i>Secret ballot</span><span><i class="bi bi-credit-card-2-front"></i>One card, one vote</span><span><i class="bi bi-geo-alt-fill"></i>Outstation voting</span><span><i class="bi bi-bar-chart-fill"></i>Next-day results</span></div></div>

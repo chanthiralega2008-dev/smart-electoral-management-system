@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voter Portal — Every vote, counted</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;330&family=Pinyon+Script&family=Poppins:wght@300;400;500;600&display=swap">
+<style>
+:root { --s: 1; --travel: 400vh; --room: #1d130d; --ink: #2b1d14; --terra: #a0592b; --amber: #dd9150; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--room); color: #fff; font-family: "Poppins", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+
+/* ---------- nav ---------- */
+.nav { position: fixed; inset: 0 0 auto 0; height: 0; z-index: 20; opacity: 0; }
+.nav > * { position: absolute; }
+.logo { font-weight: 600; font-size: max(14px, calc(21px * var(--s))); letter-spacing: .12em; white-space: nowrap; }
+.logo small { display: block; font-weight: 400; font-size: max(9px, calc(10.5px * var(--s))); letter-spacing: .06em; color: #f0c9a5; margin-top: 2px; }
+.pill { display: flex; gap: calc(4px * var(--s)); padding: calc(5px * var(--s)); border-radius: 999px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); white-space: nowrap; }
+.pill a { font-size: max(11px, calc(15px * var(--s))); padding: calc(10px * var(--s)) calc(20px * var(--s)); border-radius: 999px; line-height: 1.1; }
+.pill a.act { background: #fff; color: var(--ink); }
+.cta { background: #fff; color: var(--ink); font-size: max(11px, calc(15px * var(--s))); padding: calc(12px * var(--s)) calc(22px * var(--s)); border-radius: 999px; line-height: 1.1; white-space: nowrap; font-weight: 500; }
+
+/* ---------- stage ---------- */
+#story { position: relative; height: calc(100vh + var(--travel)); }
+.stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: #2a1d3b; }
+.layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+#outSvg { position: absolute; overflow: visible; will-change: transform; }
+#inn { position: absolute; inset: 0; opacity: 0; visibility: hidden; will-change: transform, opacity; background:
+  radial-gradient(60% 55% at 50% 45%, #4a3020 0%, #2b1d14 55%, #1d130d 100%); }
+#booth { position: absolute; overflow: visible; }
+#flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 50%, #fff1d6 0%, #f2c58a 40%, #dd9150 100%); }
+
+/* hero copy */
+#build { display: flex; align-items: center; gap: calc(22px * var(--s)); opacity: 0; }
+#build .thumb { width: calc(96px * var(--s)); height: calc(76px * var(--s)); border-radius: calc(14px * var(--s)); background: linear-gradient(140deg, #fffdfa, #f3e2d2); display: grid; place-items: center; box-shadow: 0 calc(6px * var(--s)) calc(18px * var(--s)) rgba(20,10,40,.35); flex: none; }
+#build .thumb svg { width: 62%; height: auto; }
+#build .txt { font-weight: 300; font-size: max(18px, calc(36px * var(--s))); line-height: 1.06; }
+#para { opacity: 0; font-weight: 300; font-size: max(11px, calc(13.4px * var(--s))); line-height: 1.45; }
+#para span { display: block; white-space: nowrap; }
+.shade { position: absolute; left: 0; right: 0; bottom: 0; height: 34%; background: linear-gradient(to top, rgba(30,20,60,.6), transparent); opacity: 0; pointer-events: none; display: none; }
+#hint { position: absolute; left: 50%; bottom: calc(18px * var(--s)); transform: translateX(-50%); font-size: max(10px, calc(11px * var(--s))); letter-spacing: .2em; opacity: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; color: #f0c9a5; }
+/* short landscape screens: keep only the headline pair, hide the extra copy */
+.short #para, .short #hint, .short #build .thumb, .short #cap { display: none !important; }
+.short #build .txt br { display: none; }
+#hint i { display: block; width: 1px; height: calc(26px * var(--s)); background: linear-gradient(#f0c9a5, transparent); animation: hint 1.8s ease-in-out infinite; transform-origin: top; }
+@keyframes hint { 0%,100% { transform: scaleY(.3); opacity: .4; } 50% { transform: scaleY(1); opacity: 1; } }
+
+/* step caption */
+#cap { position: absolute; left: 0; top: 0; opacity: 0; white-space: nowrap; font-size: max(11px, calc(14px * var(--s))); padding: calc(9px * var(--s)) calc(18px * var(--s)); border-radius: 999px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+#cap b { color: var(--amber); font-weight: 600; margin-right: .5em; }
+
+/* cards */
+.card { position: absolute; left: 0; top: 0; width: calc(250px * var(--cs, var(--s))); background: #fffdfa; color: var(--ink); border-radius: calc(22px * var(--cs, var(--s))); padding: calc(12px * var(--cs, var(--s))) calc(12px * var(--cs, var(--s))) calc(16px * var(--cs, var(--s))); box-shadow: 0 calc(14px * var(--cs, var(--s))) calc(40px * var(--cs, var(--s))) rgba(8,10,40,.4); transform-origin: 0 0; will-change: transform; opacity: 0; }
+.card .art { height: calc(92px * var(--cs, var(--s)) * var(--ph, 1)); border-radius: calc(16px * var(--cs, var(--s))); background: linear-gradient(135deg, var(--c1), var(--c2)); display: grid; place-items: center; }
+.card .art svg { height: 56%; width: auto; }
+.card .row { display: flex; justify-content: space-between; align-items: center; gap: calc(8px * var(--cs, var(--s))); padding: calc(10px * var(--cs, var(--s))) calc(4px * var(--cs, var(--s))) 0; }
+.card h3 { font-weight: 500; font-size: max(12px, calc(14px * var(--cs, var(--s)))); white-space: nowrap; }
+.card p { font-size: max(11px, calc(12px * var(--cs, var(--s)))); color: #8a7d70; white-space: nowrap; margin-top: 2px; }
+.card .tag { font-size: max(11px, calc(12px * var(--cs, var(--s)))); background: #f3e2d2; color: var(--terra); border-radius: 999px; padding: calc(5px * var(--cs, var(--s))) calc(11px * var(--cs, var(--s))); white-space: nowrap; font-weight: 500; }
+.compact .row { flex-direction: column; align-items: flex-start; gap: 6px; }
+
+/* ambient svg animation */
+.twinkle { animation: tw 3.2s ease-in-out infinite; }
+@keyframes tw { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
+.ripple { animation: rip 5s ease-in-out infinite alternate; }
+@keyframes rip { from { transform: translateX(-14px); opacity: .35; } to { transform: translateX(14px); opacity: .8; } }
+.halo { animation: halo 3.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes halo { 0%,100% { opacity: .55; transform: scale(.96); } 50% { opacity: .95; transform: scale(1.04); } }
+.slip { animation: slip 4.8s cubic-bezier(.5,0,.3,1) infinite; }
+@keyframes slip { 0% { transform: translateY(-150px) rotate(-8deg); opacity: 0; } 15% { opacity: 1; } 60% { transform: translateY(20px) rotate(2deg); opacity: 1; } 80% { transform: translateY(110px); opacity: 1; } 100% { transform: translateY(110px); opacity: 0; } }
+.bob { animation: bob 5s ease-in-out infinite; }
+@keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+@media (prefers-reduced-motion: reduce) { .twinkle, .ripple, .halo, .slip, .bob, #hint i { animation: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <a class="logo" id="logo" href="{% url 'home' %}">VOTER PORTAL<small>வாக்காளர் சேவை மையம்</small></a>
+  <nav class="pill" id="pill">
+    <a class="act" href="{% url 'home' %}">Home</a>
+    <a href="{% url 'how_to_vote' %}">How to vote</a>
+    <a href="{% url 'login' %}">Login</a>
+  </nav>
+  <a class="cta" id="cta" href="{% url 'register' %}">Register</a>
+</header>
+
+<main id="story">
+<div class="stage" id="stage">
+
+  <!-- OUTDOOR: dusk skyline, giant VOTE headline, ballot box -->
+  <svg id="outSvg" viewBox="0 0 1600 900" aria-label="Ballot box in front of a dusk skyline with the word VOTE">
+    <defs>
+      <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" y1="-300" x2="0" y2="780">
+        <stop offset="0" stop-color="#241a45"/><stop offset=".3" stop-color="#4a2f6a"/>
+        <stop offset=".55" stop-color="#9a4a72"/><stop offset=".78" stop-color="#e0834f"/>
+        <stop offset="1" stop-color="#f6c98a"/>
+      </linearGradient>
+      <linearGradient id="water" gradientUnits="userSpaceOnUse" x1="0" y1="770" x2="0" y2="900">
+        <stop offset="0" stop-color="#4a2d5a"/><stop offset="1" stop-color="#1c1228"/>
+      </linearGradient>
+      <radialGradient id="horizon" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#ffd9a0" stop-opacity=".9"/><stop offset="1" stop-color="#ffd9a0" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="halo" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="#ffd9a0" stop-opacity=".85"/><stop offset=".5" stop-color="#ffb870" stop-opacity=".3"/><stop offset="1" stop-color="#ffb870" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="boxBody" x1="0" x2="1">
+        <stop offset="0" stop-color="#8c4a22"/><stop offset=".5" stop-color="#b9672f"/><stop offset="1" stop-color="#8c4a22"/>
+      </linearGradient>
+      <linearGradient id="fadeTop" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity=".92"/>
+      </linearGradient>
+      <filter id="blur6" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>
+      <clipPath id="slitClip"><rect x="-200" y="-700" width="400" height="378"/></clipPath>
+    </defs>
+
+    <rect x="-4000" y="-4000" width="9600" height="4780" fill="url(#sky)"/>
+    <g id="stars"></g>
+    <ellipse cx="800" cy="720" rx="1000" ry="300" fill="url(#horizon)"/>
+
+    <g id="gFar"></g>
+    <g id="gMid"></g>
+    <g id="gNear"></g>
+    <g id="gWater">
+      <rect x="-4000" y="770" width="9600" height="4300" fill="url(#water)"/>
+      <g class="ripple" stroke="#ffd9a0" stroke-linecap="round" fill="none" opacity=".6">
+        <path d="M120 800h160M420 818h220M780 806h120M980 830h260M1320 808h140M60 850h200M600 862h180M1180 868h220" stroke-width="3"/>
+      </g>
+    </g>
+
+    <g id="gHead">
+      <text x="800" y="580" text-anchor="middle" font-family="Outfit, Poppins, sans-serif" font-weight="300" font-size="440" fill="url(#fadeTop)" textLength="1060" lengthAdjust="spacingAndGlyphs">VOTE</text>
+    </g>
+
+    <g id="gBox">
+      <ellipse cx="800" cy="796" rx="250" ry="22" fill="#000" opacity=".35"/>
+      <ellipse class="halo" cx="800" cy="560" rx="380" ry="360" fill="url(#halo)"/>
+      <g transform="translate(800 790)">
+        <rect x="-170" y="0" width="340" height="20" rx="6" fill="#2b1d14"/>
+        <rect x="-135" y="-300" width="270" height="300" rx="16" fill="url(#boxBody)"/>
+        <rect x="-135" y="-300" width="46" height="300" rx="16" fill="#000" opacity=".12"/>
+        <rect x="-148" y="-334" width="296" height="40" rx="14" fill="#7a3d19"/>
+        <g clip-path="url(#slitClip)"><g transform="translate(0 -330)"><g class="slip" id="slipG">
+          <rect x="-44" y="-4" width="88" height="116" rx="8" fill="#fffdfa" stroke="#e3d6c6"/>
+          <rect x="-28" y="14" width="40" height="7" rx="3.5" fill="#d9ccbb"/><rect x="-28" y="30" width="56" height="7" rx="3.5" fill="#eadfd1"/>
+          <circle cx="12" cy="80" r="17" fill="#a0592b"/><path d="M4 80l6 6 12-14" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </g></g></g>
+        <rect x="-86" y="-322" width="172" height="14" rx="7" fill="#ffe3b3"/>
+        <rect x="-86" y="-322" width="172" height="14" rx="7" fill="#ffd08a" filter="url(#blur6)" opacity=".9"/>
+        <circle cx="0" cy="-160" r="62" fill="#fffdfa"/>
+        <path d="M-26 -160l20 20 40-46" stroke="#a0592b" stroke-width="12" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="-135" y="-26" width="270" height="10" fill="#000" opacity=".15"/>
+      </g>
+    </g>
+
+    <g id="gScript">
+      <text x="120" y="316" font-family="'Pinyon Script', cursive" font-size="150" fill="#fffdfa" textLength="250" lengthAdjust="spacingAndGlyphs" style="filter: drop-shadow(0 4px 10px rgba(30,10,40,.35))">Your</text>
+    </g>
+  </svg>
+
+  <div class="shade" id="shade"></div>
+
+  <!-- BOOTH INTERIOR -->
+  <div id="inn">
+    <svg id="booth" viewBox="0 0 1000 700" aria-label="RFID voting unit">
+      <defs>
+        <linearGradient id="unit" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#f6ead9"/><stop offset="1" stop-color="#d9c3a6"/></linearGradient>
+        <linearGradient id="deskg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3a26"/><stop offset="1" stop-color="#2e1d12"/></linearGradient>
+        <radialGradient id="roomGlow" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#ffb870" stop-opacity=".35"/><stop offset="1" stop-color="#ffb870" stop-opacity="0"/></radialGradient>
+        <filter id="blur10"><feGaussianBlur stdDeviation="10"/></filter>
+      </defs>
+      <ellipse cx="500" cy="330" rx="520" ry="360" fill="url(#roomGlow)"/>
+      <ellipse cx="500" cy="650" rx="400" ry="26" fill="#000" opacity=".4"/>
+      <!-- desk -->
+      <rect x="80" y="566" width="840" height="64" rx="16" fill="url(#deskg)"/>
+      <rect x="80" y="566" width="840" height="6" rx="3" fill="#8a5a38" opacity=".7"/>
+      <!-- unit -->
+      <rect x="270" y="48" width="460" height="530" rx="36" fill="url(#unit)"/>
+      <rect x="270" y="48" width="460" height="530" rx="36" fill="none" stroke="#fff" stroke-opacity=".5"/>
+      <text x="500" y="84" text-anchor="middle" font-family="Poppins, sans-serif" font-weight="600" font-size="15" letter-spacing="4" fill="#a0592b">VOTING UNIT 07</text>
+      <!-- LCD -->
+      <rect x="306" y="102" width="388" height="176" rx="18" fill="#1b130e"/>
+      <rect x="322" y="118" width="356" height="144" rx="10" fill="#0f2a1f"/>
+      <rect x="322" y="118" width="356" height="144" rx="10" fill="#6dff9a" opacity=".06"/>
+      <g font-family="'Courier New', monospace" font-size="21" font-weight="700" fill="#b9ff8a" id="lcd">
+        <g class="st" id="s0"><text x="338" y="168">  TAP YOUR CARD</text><text x="338" y="204" opacity=".7">    ))) ))) )))</text></g>
+        <g class="st" id="s1"><text x="338" y="168">VOTER VERIFIED</text><text x="338" y="204">Constituency OK</text></g>
+        <g class="st" id="s2"><text x="338" y="152">Choose candidate</text><text x="338" y="184">1 Karthik Raja</text><text x="338" y="214">2 Meena Devi</text><text x="338" y="244">3 Suresh Babu</text></g>
+        <g class="st" id="s3"><text x="338" y="168">You chose: 2</text><text x="338" y="204">Press # to confirm</text></g>
+        <g class="st" id="s4"><text x="338" y="168">VOTE RECORDED</text><text x="338" y="204">Thank you!</text><path d="M590 222l14 14 30-34" stroke="#b9ff8a" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+      </g>
+      <!-- reader pad -->
+      <rect x="306" y="304" width="196" height="178" rx="22" fill="#2b1d14"/>
+      <g fill="none" stroke="#dd9150" stroke-width="5" stroke-linecap="round" opacity=".85">
+        <path d="M368 410a30 30 0 0 1 0-44"/><path d="M386 420a50 50 0 0 1 0-64"/><path d="M404 430a70 70 0 0 1 0-84"/>
+      </g>
+      <text x="404" y="470" text-anchor="middle" font-family="Poppins, sans-serif" font-size="12" letter-spacing="3" fill="#b9a690">RFID</text>
+      <circle id="led" cx="478" cy="326" r="8" fill="#e0482f"/>
+      <circle id="ledGlow" cx="478" cy="326" r="14" fill="#6dff9a" opacity="0" filter="url(#blur6)"/>
+      <!-- keypad -->
+      <rect x="524" y="304" width="170" height="214" rx="20" fill="#2b1d14"/>
+      <g id="keys" font-family="Poppins, sans-serif" font-weight="500" font-size="18" fill="#f3e2d2" text-anchor="middle"></g>
+      <!-- indicators -->
+      <circle cx="334" cy="528" r="6" fill="#dd9150"/><circle cx="356" cy="528" r="6" fill="#6b4a33"/>
+      <rect x="430" y="520" width="140" height="16" rx="8" fill="#2b1d14" opacity=".15"/>
+      <g id="beep" opacity="0" fill="none" stroke="#a0592b" stroke-width="4" stroke-linecap="round"><path d="M600 530a14 14 0 0 1 0-16"/><path d="M610 534a24 24 0 0 1 0-24"/></g>
+      <!-- RFID card -->
+      <g id="rcard"><g class="bob">
+        <rect x="-48" y="-31" width="96" height="62" rx="9" fill="#2b1d14" stroke="#dd9150" stroke-width="2"/>
+        <rect x="-36" y="-19" width="20" height="15" rx="3" fill="#dd9150"/>
+        <rect x="-36" y="7" width="44" height="5" rx="2.5" fill="#6b4a33"/><rect x="-36" y="17" width="28" height="5" rx="2.5" fill="#6b4a33"/>
+      </g></g>
+    </svg>
+    <div id="cap"><b id="capn">Step 1</b><span id="capt">Tap your RFID card</span></div>
+    <article class="card c1" style="--c1:#f3c9a0;--c2:#e0834f"><div class="art"><svg viewBox="0 0 64 64" fill="none" stroke="#fffdfa" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="28" width="40" height="26" rx="5"/><path d="M20 28v-7a12 12 0 0 1 24 0v7"/><circle cx="32" cy="41" r="3" fill="#fffdfa"/></svg></div><div class="row"><div><h3>Secret ballot</h3><p>No link to the voter</p></div><span class="tag">Anonymous</span></div></article>
+    <article class="card c2" style="--c1:#d9a0b6;--c2:#9a4a72"><div class="art"><svg viewBox="0 0 64 64" fill="none" stroke="#fffdfa" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="16" width="48" height="32" rx="6"/><path d="M16 28h12M16 38h20"/><circle cx="44" cy="34" r="6"/></svg></div><div class="row"><div><h3>One card, one vote</h3><p>Repeat scans blocked</p></div><span class="tag">Alert</span></div></article>
+    <article class="card c3" style="--c1:#f0c9a5;--c2:#a0592b"><div class="art"><svg viewBox="0 0 64 64" fill="none" stroke="#fffdfa" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 54s16-14 16-28a16 16 0 0 0-32 0c0 14 16 28 16 28z"/><circle cx="32" cy="26" r="6"/></svg></div><div class="row"><div><h3>Outstation voting</h3><p>Apply in advance</p></div><span class="tag">30 days</span></div></article>
+    <article class="card c4" style="--c1:#c9b6e6;--c2:#5a4a8a"><div class="art"><svg viewBox="0 0 64 64" fill="none" stroke="#fffdfa" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 52V30M26 52V16M40 52V36M54 52V22"/></svg></div><div class="row"><div><h3>Next-day results</h3><p>Super admin only</p></div><span class="tag">Day +1</span></div></article>
+  </div>
+
+  <div id="flash"></div>
+
+  <!-- hero copy -->
+  <div id="build" class="layer">
+    <div class="thumb"><svg viewBox="0 0 72 96"><rect width="72" height="96" rx="7" fill="#fffdfa" stroke="#e3d6c6"/><rect x="12" y="14" width="34" height="6" rx="3" fill="#d9ccbb"/><rect x="12" y="27" width="48" height="6" rx="3" fill="#eadfd1"/><circle cx="50" cy="68" r="14" fill="#a0592b"/><path d="M43 68l5 5 10-12" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="txt">Every vote, <br>counted.</div>
+  </div>
+  <div id="para" class="layer">
+    <span>Register once, tap your RFID card at the booth and</span>
+    <span>cast a secret ballot. Admins verify every step, and</span>
+    <span>the final count opens only on the day after the</span>
+    <span>election. Simple, secure and transparent.</span>
+  </div>
+  <div id="hint">SCROLL<i></i></div>
+</div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); };
+  var clamp = function (x, a, b) { a = a === undefined ? 0 : a; b = b === undefined ? 1 : b; return Math.min(b, Math.max(a, x)); };
+  var seg = function (x, a, b) { return clamp((x - a) / (b - a)); };
+  function bez(x1, y1, x2, y2) {
+    return function (x) {
+      if (x <= 0) return 0; if (x >= 1) return 1;
+      var t = x;
+      for (var i = 0; i < 8; i++) {
+        var cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+        var X = ((ax * t + bx) * t + cx) * t - x;
+        var dX = (3 * ax * t + 2 * bx) * t + cx;
+        if (Math.abs(X) < 1e-5 || !dX) break;
+        t -= X / dX;
+      }
+      var cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+      return ((ay * t + by) * t + cy) * t;
+    };
+  }
+  var eHead = bez(.3, .15, .2, 1), eRise = bez(.08, .9, .45, .95), eIO = bez(.45, 0, .55, 1), eCard = bez(.25, .75, .2, 1), eUI = bez(.25, .75, .2, 1);
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var NS = 'http://www.w3.org/2000/svg';
+  var stage = $('#stage'), story = $('#story'), outSvg = $('#outSvg'), inn = $('#inn'), booth = $('#booth'), flash = $('#flash');
+  var nav = $('#nav'), logo = $('#logo'), pill = $('#pill'), cta = $('#cta');
+  var build = $('#build'), para = $('#para'), shade = $('#shade'), hint = $('#hint'), cap = $('#cap');
+  var cards = [].slice.call(document.querySelectorAll('.card'));
+  var gFar = $('#gFar'), gMid = $('#gMid'), gNear = $('#gNear'), gWater = $('#gWater'), gBox = $('#gBox'), gHead = $('#gHead'), gScript = $('#gScript');
+
+  /* ---------- procedural art: stars + skyline ---------- */
+  function rng(seed) { return function () { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }; }
+  (function stars() {
+    var r = rng(7), g = $('#stars'), h = '';
+    for (var i = 0; i < 90; i++) {
+      var x = -600 + r() * 2800, y = -1400 + r() * 1700, rad = .8 + r() * 1.8;
+      h += '<circle class="twinkle" style="animation-delay:' + (-r() * 3).toFixed(2) + 's" cx="' + x.toFixed(0) + '" cy="' + y.toFixed(0) + '" r="' + rad.toFixed(1) + '" fill="#fff"/>';
+    }
+    g.innerHTML = h;
+  })();
+  function skyline(g, seed, minH, maxH, wMin, wMax, fill, lit, density) {
+    var r = rng(seed), x = -500, body = '', wins = '';
+    while (x < 2100) {
+      var w = wMin + r() * (wMax - wMin), h = minH + r() * (maxH - minH), y = 770 - h;
+      body += '<rect x="' + x.toFixed(0) + '" y="' + y.toFixed(0) + '" width="' + w.toFixed(0) + '" height="' + (h + 4).toFixed(0) + '"/>';
+      for (var wx = x + 6; wx < x + w - 8; wx += 11) for (var wy = y + 10; wy < 760; wy += 15) {
+        if (r() < density) wins += 'M' + wx.toFixed(0) + ' ' + wy.toFixed(0) + 'h4v6h-4z';
+      }
+      x += w + (r() < .3 ? 6 : 0);
+    }
+    g.innerHTML = '<g fill="' + fill + '">' + body + '</g><path d="' + wins + '" fill="' + lit + '"/>';
+  }
+  skyline(gFar, 11, 70, 210, 30, 62, '#8a4a68', '#ffd9a0', .07);
+  skyline(gMid, 23, 110, 300, 34, 76, '#5a2f52', '#ffcf86', .14);
+  skyline(gNear, 5, 80, 240, 40, 86, '#2e1a3a', '#ffbf6a', .2);
+
+  /* ---------- keypad ---------- */
+  (function keys() {
+    var labels = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'], h = '';
+    labels.forEach(function (l, i) {
+      var c = i % 3, r = Math.floor(i / 3), x = 540 + c * 50, y = 320 + r * 48;
+      h += '<rect id="k' + (l === '#' ? 'H' : l === '*' ? 'S' : l) + '" x="' + x + '" y="' + y + '" width="42" height="38" rx="9" fill="#46301f"/><text x="' + (x + 21) + '" y="' + (y + 25) + '">' + l + '</text>';
+    });
+    $('#keys').innerHTML = h;
+  })();
+
+  /* ---------- layout ---------- */
+  var W, H, portrait, s, sc, ox, oy, pivot = { x: 0, y: 0 }, navBottom = 0, lay = {};
+  function setTx(el, x, y) { el.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)'; }
+  function layout() {
+    W = window.innerWidth; H = stage.clientHeight;
+    portrait = H > 1.15 * W;
+    s = portrait ? Math.min(W / 390, H / 700, 1.9) : clamp(Math.min(W / 1440, H / 900), .62, 1.35);
+    document.documentElement.style.setProperty('--s', s);
+    document.documentElement.classList.toggle('short', !portrait && H < 620);
+    document.documentElement.style.setProperty('--travel', (portrait ? 3.6 : 4) * H + 'px');
+
+    var ht = gHead.querySelector('text'), st = gScript.querySelector('text');
+    if (portrait) {
+      ht.setAttribute('font-size', 360); ht.setAttribute('textLength', 880);
+      st.setAttribute('x', 350); st.setAttribute('y', 350); st.setAttribute('font-size', 130); st.setAttribute('textLength', 215);
+    } else {
+      ht.setAttribute('font-size', 440); ht.setAttribute('textLength', 1060);
+      st.setAttribute('x', 120); st.setAttribute('y', 316); st.setAttribute('font-size', 150); st.setAttribute('textLength', 250);
+    }
+    sc = portrait ? W / 960 : Math.max(W / 1600, H / 900);
+    ox = (W - 1600 * sc) / 2; oy = (H - 900 * sc) / 2 + (portrait ? H * .04 : 0);
+    outSvg.style.left = ox + 'px'; outSvg.style.top = oy + 'px';
+    outSvg.style.width = 1600 * sc + 'px'; outSvg.style.height = 900 * sc + 'px';
+    pivot.x = 800 * sc; pivot.y = 475 * sc;
+    outSvg.style.transformOrigin = pivot.x + 'px ' + pivot.y + 'px';
+
+    /* nav */
+    var cy = H * 67 / 1012;
+    if (!portrait) {
+      logo.style.left = W * 93 / 1418 + 'px'; logo.style.right = 'auto';
+      logo.style.top = cy - logo.offsetHeight / 2 + 'px';
+      pill.style.left = (W - pill.offsetWidth) / 2 + 'px'; pill.style.top = cy - pill.offsetHeight / 2 + 'px';
+      cta.style.right = W * 92 / 1418 + 'px'; cta.style.left = 'auto'; cta.style.top = cy - cta.offsetHeight / 2 + 'px';
+    } else {
+      var top = 18 * s;
+      cta.style.right = 20 * s + 'px'; cta.style.left = 'auto'; cta.style.top = top + 'px';
+      logo.style.left = 20 * s + 'px'; logo.style.top = top + cta.offsetHeight / 2 - logo.offsetHeight / 2 + 'px';
+      pill.style.top = top + cta.offsetHeight + 12 * s + 'px'; pill.style.left = (W - pill.offsetWidth) / 2 + 'px';
+    }
+    navBottom = Math.max(cta.offsetTop + cta.offsetHeight, pill.offsetTop + pill.offsetHeight, logo.offsetTop + logo.offsetHeight);
+
+    /* hero copy */
+    build.style.display = 'flex'; para.style.display = 'block';
+    if (!portrait) {
+      lay.build = { x: W * 93 / 1418, y: H * 138 / 1012 };
+      para.style.width = ''; [].forEach.call(para.children, function (c) { c.style.display = 'block'; });
+      lay.para = { x: W - W * 68 / 1418 - para.offsetWidth, y: H * 182 / 1012 };
+      shade.style.display = 'none';
+    } else {
+      build.querySelector('.thumb').style.width = 76 * s + 'px'; build.querySelector('.thumb').style.height = 60 * s + 'px';
+      build.querySelector('.txt').style.fontSize = Math.max(20, 26 * s) + 'px';
+      lay.build = { x: 20 * s, y: navBottom + 20 * s };
+      para.style.width = W - 40 * s + 'px'; para.style.fontSize = Math.max(12, 12.5 * s) + 'px';
+      [].forEach.call(para.children, function (c) { c.style.display = 'inline'; c.style.whiteSpace = 'normal'; });
+      lay.para = { x: 20 * s, y: H - H * .045 - para.offsetHeight };
+      shade.style.display = 'block';
+    }
+    if (!portrait) { build.querySelector('.thumb').style.width = ''; build.querySelector('.thumb').style.height = ''; build.querySelector('.txt').style.fontSize = ''; para.style.fontSize = ''; [].forEach.call(para.children, function (c) { c.style.whiteSpace = ''; }); }
+    hint.style.display = portrait ? 'none' : 'flex';
+
+    /* interior machine + cards */
+    var cw, cs, gap = 10 * s, i;
+    cards.forEach(function (c) { c.classList.remove('compact'); c.style.removeProperty('--cs'); c.style.removeProperty('--ph'); });
+    if (portrait) {
+      cw = Math.min(266 * s * .9, (W - 32 * s - gap) / 2); cs = cw / 250;
+      cards.forEach(function (c) { c.style.setProperty('--cs', cs); c.style.setProperty('--ph', .6); if (cs < .8) c.classList.add('compact'); });
+      var chh = Math.max.apply(null, cards.map(function (c) { return c.offsetHeight; }));
+      var gx = (W - 2 * cw - gap) / 2, gy = H - 16 * s - 2 * chh - gap;
+      lay.cards = [[gx, gy, 'L'], [gx + cw + gap, gy, 'R'], [gx, gy + chh + gap, 'L'], [gx + cw + gap, gy + chh + gap, 'R']].map(function (a) { return { x: a[0], y: a[1], side: a[2], w: cw }; });
+      var availH = gy - (navBottom + 14 * s) - 40 * s;
+      lay.ms = Math.min(W * .96 / 1000, availH / 700);
+      lay.mx = (W - 1000 * lay.ms) / 2; lay.my = navBottom + 14 * s + (availH - 700 * lay.ms) / 2;
+    } else {
+      cw = 250 * s;
+      if (s < .8) cards.forEach(function (c) { c.classList.add('compact'); });
+      var gapY = 12 * s, topMin = navBottom + 14 * s, bottomMax = H - 12 * s;
+      var chd = cards[0].offsetHeight, ph = 1;
+      while (topMin + 2 * chd + gapY > bottomMax && ph > .46) {
+        ph -= .18; cards.forEach(function (c) { c.style.setProperty('--ph', ph); }); chd = cards[0].offsetHeight;
+      }
+      if (topMin + 2 * chd + gapY > bottomMax) {
+        /* not enough height for two rows (landscape phones): one row along the bottom */
+        cw = Math.min(250 * s, (W - 24 * s - 3 * 8 * s) / 4); cs = cw / 250;
+        cards.forEach(function (c) { c.style.setProperty('--cs', cs); c.style.setProperty('--ph', .5); c.classList.add('compact'); });
+        chd = cards[0].offsetHeight;
+        var ry = bottomMax - chd;
+        lay.cards = [0, 1, 2, 3].map(function (n) { return { x: 12 * s + n * (cw + 8 * s), y: ry, side: n < 2 ? 'L' : 'R', w: cw }; });
+        var availR = ry - 8 * s - 36 * s - topMin;
+        lay.ms = Math.min(W * .72 / 1000, availR / 700);
+        lay.mx = (W - 1000 * lay.ms) / 2; lay.my = topMin + (availR - 700 * lay.ms) / 2;
+      } else {
+        var topY = Math.min(Math.max(topMin, H * .20), bottomMax - 2 * chd - gapY);
+        var botY = Math.min(bottomMax - chd, Math.max(topY + chd + gapY, H * .60));
+        var lx = W * .045, rx = W - W * .045 - cw;
+        lay.cards = [{ x: lx, y: topY, side: 'L' }, { x: rx, y: topY, side: 'R' }, { x: lx + 40 * s, y: botY, side: 'L' }, { x: rx - 40 * s, y: botY, side: 'R' }].map(function (a) { a.w = cw; return a; });
+        lay.ms = Math.min(W * .72 / 1000, (H - navBottom - 100 * s) / 700);
+        lay.mx = (W - 1000 * lay.ms) / 2; lay.my = navBottom + 14 * s + (H - navBottom - 14 * s - 60 * s - 700 * lay.ms) / 2;
+      }
+    }
+    booth.style.left = lay.mx + 'px'; booth.style.top = lay.my + 'px'; booth.style.width = 1000 * lay.ms + 'px'; booth.style.height = 700 * lay.ms + 'px';
+    lay.cap = { x: W / 2, y: lay.my + 700 * lay.ms + 10 * s };
+    inn.style.transformOrigin = W / 2 + 'px ' + (lay.my + 350 * lay.ms) + 'px';
+  }
+
+  /* ---------- timeline helpers ---------- */
+  var I = 0, t0 = null, started = false;
+  var sp = 0, pT = 0, lastT = performance.now();
+  var card = $('#rcard'), led = $('#led'), ledGlow = $('#ledGlow'), beep = $('#beep'), lcdSt = [].slice.call(document.querySelectorAll('#lcd .st'));
+  var capn = $('#capn'), capt = $('#capt');
+  var lastState = -1, lastCap = -1;
+
+  function setLcd(n) {
+    if (n === lastState) return; lastState = n;
+    lcdSt.forEach(function (g, i) { g.style.display = i === n ? '' : 'none'; });
+  }
+  function setCap(n) {
+    if (n === lastCap) return; lastCap = n;
+    var t = [['', ''], ['Step 1', 'Tap your RFID card'], ['Step 2', "Press your candidate's number"], ['Step 3', 'Press # to confirm'], ['Done', 'Vote recorded. SMS sent to your phone']][n];
+    capn.textContent = t[0]; capt.textContent = t[1];
+  }
+  function key(id, on) { var k = $('#k' + id); if (k) k.setAttribute('fill', on ? '#dd9150' : '#46301f'); }
+
+  function frame(now) {
+    var dt = Math.min(100, now - lastT) / 1000; lastT = now;
+    var r = story.getBoundingClientRect();
+    pT = clamp(-r.top / Math.max(1, story.offsetHeight - H));
+    if (reduce) sp = pT; else { sp += (pT - sp) * (1 - Math.exp(-dt / .187)); if (Math.abs(pT - sp) < 1e-4) sp = pT; }
+    var p = sp;
+    if (started && !reduce) I = (now - t0) / 1000; else if (reduce) I = 99;
+
+    /* intro (scene units) */
+    function rise(g, a, b, from, ease) { var k = ease(seg(I, a, b)); g.setAttribute('transform', 'translate(0 ' + ((1 - k) * from).toFixed(1) + ')'); }
+    if (started || reduce) {
+      rise(gFar, 0, 1.8, 420, eHead); rise(gMid, .15, 2.0, 520, eHead); rise(gNear, .3, 2.2, 620, eHead); rise(gWater, .2, 2.0, 160, eHead);
+      rise(gBox, 1.0, 2.6, 620, eHead); rise(gHead, 1.8, 3.6, 780, eHead); rise(gScript, 2.0, 3.8, 780, eHead);
+    } else {
+      [gFar, gMid, gNear, gWater, gBox, gHead, gScript].forEach(function (g) { g.setAttribute('transform', 'translate(0 900)'); });
+    }
+    var navO = eIO(seg(I, 1.45, 2.0)); nav.style.opacity = navO;
+    var copyIn = eUI(seg(I, 3.6, 4.4));
+    var exit = 1 - eIO(seg(p, .0, .09));
+    var headO = exit;
+    gHead.setAttribute('opacity', headO.toFixed(3)); gScript.setAttribute('opacity', headO.toFixed(3));
+    var lift = (1 - copyIn) * 18 * s + (1 - exit) * 25 * s;
+    build.style.opacity = copyIn * exit; para.style.opacity = copyIn * exit; shade.style.opacity = copyIn * exit;
+    setTx(build, lay.build.x, lay.build.y + lift); setTx(para, lay.para.x, lay.para.y + lift);
+    hint.style.opacity = eIO(seg(I, 4.2, 5)) * (1 - seg(p, 0, .03));
+
+    /* push-in through the slit */
+    var kPush = Math.exp(Math.log(16) * eIO(seg(p, .08, .36)));
+    outSvg.style.transform = 'scale(' + kPush.toFixed(4) + ')';
+    var slipEl = $('#slipG'); slipEl.style.opacity = 1 - seg(p, .0, .06);
+    var outO = 1 - seg(p, .30, .38);
+    outSvg.style.opacity = outO; outSvg.style.visibility = outO <= 0 ? 'hidden' : 'visible';
+    var fl = Math.max(0, 1 - Math.abs(seg(p, .26, .46) - .5) * 2); flash.style.opacity = (fl * fl).toFixed(3);
+
+    /* interior reveal */
+    var inO = seg(p, .32, .44), inK = 1 + 1.4 * (1 - eIO(seg(p, .30, .52)));
+    inn.style.opacity = inO; inn.style.visibility = inO <= 0 ? 'hidden' : 'visible';
+    inn.style.transform = 'scale(' + inK.toFixed(4) + ')';
+
+    /* RFID card travel: from lower left into the reader */
+    var ck = eCard(seg(p, .46, .56));
+    var cx0 = 120, cy0 = 520, cx1 = 404, cy1 = 392, rot0 = -22, rot1 = -4;
+    var cX = cx0 + (cx1 - cx0) * ck, cY = cy0 + (cy1 - cy0) * ck, cR = rot0 + (rot1 - rot0) * ck;
+    card.setAttribute('transform', 'translate(' + cX.toFixed(1) + ' ' + cY.toFixed(1) + ') rotate(' + cR.toFixed(1) + ')');
+    var verified = p >= .545;
+    led.setAttribute('fill', verified ? '#35d97a' : '#e0482f'); ledGlow.setAttribute('opacity', verified ? .9 : 0);
+
+    /* LCD + keys + caption */
+    var st = p < .52 ? 0 : p < .58 ? 1 : p < .665 ? 2 : p < .74 ? 3 : 4;
+    setLcd(st);
+    key('2', p >= .645 && p < .71); key('H', p >= .735 && p < .78);
+    beep.setAttribute('opacity', (p >= .78 && p < .86) ? 1 : 0);
+    var capN = p < .46 ? 0 : p < .56 ? 1 : p < .665 ? 2 : p < .78 ? 3 : 4; setCap(capN);
+    var capO = seg(p, .44, .48);
+    cap.style.opacity = capO;
+    setTx(cap, lay.cap.x - cap.offsetWidth / 2, lay.cap.y);
+
+    /* info cards */
+    cards.forEach(function (c, i) {
+      var L = lay.cards[i]; var a = i < 2 ? .50 : .60, b = i < 2 ? .70 : .80;
+      var k = eCard(seg(p, a + (i % 2) * .03, b + (i % 2) * .03));
+      var from = L.side === 'L' ? -(L.x + L.w + 40) : W - L.x + 40;
+      c.style.opacity = k > 0 ? 1 : 0;
+      setTx(c, L.x + (1 - k) * from, L.y);
+    });
+
+    requestAnimationFrame(frame);
+  }
+
+  function start() { if (started) return; started = true; t0 = performance.now(); }
+  layout();
+  window.addEventListener('resize', layout);
+  setLcd(0); setCap(0);
+  requestAnimationFrame(frame);
+  var failsafe = setTimeout(start, 1800);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { layout(); clearTimeout(failsafe); start(); });
+  window.__story = { ready: function () { return started; } };
+})();
+</script>
+</body>
+</html>

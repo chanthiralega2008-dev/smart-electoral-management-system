@@ -61,7 +61,7 @@ class BoothAdmin(admin.ModelAdmin):
 class VoterAdmin(admin.ModelAdmin):
     list_display = [
         "voter_id", "name", "phone", "constituency", "booth", "date_of_birth", "age_on_election",
-        "aadhaar_link", "tenth_link", "twelfth_link", "registration_status", "rfid_uid",
+        "aadhaar_link", "tenth_link", "twelfth_link", "registration_type", "registration_status", "rfid_uid",
     ]
     list_filter = ["registration_status", "constituency__district", "constituency"]
     search_fields = ["voter_id", "name", "phone", "rfid_uid"]

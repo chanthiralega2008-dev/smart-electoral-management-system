@@ -123,6 +123,10 @@ class Voter(models.Model):
                   "Voters added by the administrator are approved.",
     )
     registration_note = models.CharField(max_length=200, blank=True)
+    registration_type = models.CharField(
+        max_length=10, default="new", choices=[("new", "New voter"), ("existing", "Existing voter ID")],
+        help_text="Existing voter ID = the voter already holds a voter ID and registered with it (age not re-checked).",
+    )
     aadhaar_card = models.FileField(upload_to="aadhaar_cards/", blank=True, help_text="Aadhaar card copy (address / identity proof)")
     tenth_marksheet = models.FileField(upload_to="tenth_marksheets/", blank=True, help_text="10th mark sheet (date-of-birth proof)")
     twelfth_marksheet = models.FileField(upload_to="twelfth_marksheets/", blank=True, help_text="12th mark sheet")
@@ -169,11 +173,12 @@ class Voter(models.Model):
         day = election.vote_date if election else timezone.localdate()
         if self.constituency_id is None:
             raise ValueError(f"{self.name}: choose the constituency (from the Aadhaar address) before approving.")
-        age = self.age_on(day)
-        if age is None:
-            raise ValueError(f"{self.name}: date of birth is missing.")
-        if age < 18:
-            raise ValueError(f"{self.name} will be only {age} on {day:%d-%m-%Y}. A voter must be 18 or older.")
+        if self.registration_type != "existing":
+            age = self.age_on(day)
+            if age is None:
+                raise ValueError(f"{self.name}: date of birth is missing.")
+            if age < 18:
+                raise ValueError(f"{self.name} will be only {age} on {day:%d-%m-%Y}. A voter must be 18 or older.")
         self.registration_status = "approved"
         self.registration_note = note
         if self.booth_id is None:

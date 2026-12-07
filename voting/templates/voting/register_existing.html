@@ -1,0 +1,45 @@
+{% extends "voting/base.html" %}
+{% block title %}Register with your Voter ID{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-7">
+  <div class="page-head"><h1>Register with your Voter ID</h1></div>
+  <div class="card"><div class="card-header">Existing voter registration</div>
+  <div class="card-body">
+    <div class="alert alert-info">Already have a Voter ID? Register here. After the administrator verifies your details you can log in with your Voter ID and password.</div>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+      {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}
+        <div class="mb-3">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <button class="btn btn-primary">Register</button>
+      <a class="btn btn-link" href="{% url 'register' %}">Back</a>
+    </form>
+  </div></div>
+</div></div>
+<script>
+(function () {
+  var boothCons = {{ booth_map|safe }};
+  var districtBooths = {{ district_booths|safe }};
+  var consDistrict = {{ const_district|safe }};
+  var c = document.getElementById('id_constituency'), b = document.getElementById('id_booth');
+  if (!c || !b) return;
+  var all = Array.prototype.slice.call(b.options).map(function (o) { return {v: o.value, t: o.text}; });
+  function fill() {
+    var cur = b.value, cv = c.value;
+    b.innerHTML = '';
+    all.forEach(function (o) {
+      var ok = o.v === '' || (cv && (String(boothCons[o.v]) === cv ||
+              (boothCons[o.v] === '' && districtBooths[o.v] === consDistrict[cv])));
+      if (ok) { var op = document.createElement('option'); op.value = o.v; op.text = o.t; b.appendChild(op); }
+    });
+    b.value = cur;
+  }
+  c.addEventListener('change', function () { b.value = ''; fill(); });
+  fill();
+})();
+</script>
+{% endblock %}

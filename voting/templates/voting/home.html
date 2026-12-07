@@ -1,94 +1,11 @@
 {% extends "voting/base.html" %}
+{% load static %}
+{% block head %}<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@200;300;400&family=Pinyon+Script&display=swap" rel="stylesheet"><link href="{% static 'voting/home.css' %}" rel="stylesheet">{% endblock %}
 {% block content %}
+{% include "voting/_home_story.html" %}
 
-<!-- ================= HERO ================= -->
-<section class="hero">
-  <div class="hero-copy">
-    <div class="eyebrow"><span class="line"></span>A VOTE THAT COUNTS</div>
-    <h1 class="display-title">Register.<br>Verify.<br><span class="accent">Vote.</span></h1>
-    <p class="hero-sub">Voter services and RFID voting, in one system.</p>
-    <p class="lead-text">Register, request changes, apply for outstation voting, and vote at the booth with your RFID card.</p>
-    <div class="mb-4"></div>
-    <ul class="trust">
-      <li><i class="bi bi-person-check"></i><span><strong>18+</strong> eligible voters</span></li>
-      <li><i class="bi bi-credit-card-2-front"></i><span><strong>RFID</strong> card at booth</span></li>
-      <li><i class="bi bi-shield-lock"></i><span><strong>Secret</strong> ballot</span></li>
-    </ul>
-  </div>
+{% include "voting/_home_journey.html" %}
+{% include "voting/_home_demo.html" %}
 
-  <div class="hero-art">
-    {% include "voting/_scene_hero.html" %}
-
-    <div class="float-card fc-top">
-      <div class="fc-label">Election</div>
-      {% if election %}
-        <div class="fc-title">{{ election.name }}</div>
-        <div class="fc-meta"><i class="bi bi-calendar-event"></i> {{ election.vote_date|date:"d M Y" }}</div>
-        <div class="fc-meta ok"><i class="bi bi-broadcast"></i> Active now</div>
-      {% else %}
-        <div class="fc-title">No active election</div>
-        <div class="fc-meta">Check back soon</div>
-      {% endif %}
-    </div>
-
-    <div class="float-card fc-bottom">
-      <div class="fc-row"><i class="bi bi-shield-check"></i><div><strong>Secret ballot</strong><span>Slip shows only ID and constituency</span></div></div>
-      <div class="fc-row"><i class="bi bi-credit-card-2-front"></i><div><strong>One card, one vote</strong><span>Checked at the booth</span></div></div>
-    </div>
-  </div>
-</section>
-
-{% if election %}
-<div class="election-banner d-lg-none">
-  <span><strong>{{ election.name }}</strong> is active.</span>
-  <span>Election date: <strong>{{ election.vote_date|date:"d M Y" }}</strong></span>
-</div>
-{% endif %}
-
-<!-- ================= HOW IT WORKS ================= -->
-<section class="block reveal">
-  <div class="block-head"><div class="eyebrow"><span class="line"></span>STEP BY STEP</div><h2 class="display-sm">How it works</h2></div>
-  <ol class="steps">
-    <li><span class="sn">01</span><i class="bi bi-person-vcard"></i><h3>Register</h3><p>Upload Aadhaar and mark sheets. You receive a system Voter ID.</p></li>
-    <li><span class="sn">02</span><i class="bi bi-patch-check"></i><h3>Get approved</h3><p>Admin verifies and assigns your constituency and booth.</p></li>
-    <li><span class="sn">03</span><i class="bi bi-wifi"></i><h3>Scan card</h3><p>Tap your RFID card at the booth. Eligibility is checked.</p></li>
-    <li><span class="sn">04</span><i class="bi bi-hand-index-thumb"></i><h3>Vote</h3><p>Choose on the keypad, confirm with #, collect the slip.</p></li>
-  </ol>
-</section>
-
-<!-- ================= AT THE BOOTH ================= -->
-<section class="block">
-  <div class="block-head reveal"><div class="eyebrow"><span class="line"></span>AT THE BOOTH</div><h2 class="display-sm">Tap. Choose. Confirm.</h2></div>
-  <div class="booth-grid">
-    <article class="booth reveal">
-      <div class="stage"><svg viewBox="0 0 200 130" role="img" aria-label="RFID card tap">
-        <rect x="112" y="24" width="70" height="86" rx="12" fill="#2b1d14"/>
-        <g transform="translate(147 67)"><circle class="rip" r="22" fill="none" stroke="#dd9150" stroke-width="3"/><circle class="rip r2" r="22" fill="none" stroke="#dd9150" stroke-width="3"/><circle class="rip r3" r="22" fill="none" stroke="#dd9150" stroke-width="3"/></g>
-        <circle cx="147" cy="67" r="7" fill="#f0c9a5"/>
-        <g class="card-move"><rect x="40" y="48" width="82" height="52" rx="8" fill="#fffdfa" stroke="#dd9150" stroke-width="2"/><rect x="50" y="58" width="16" height="12" rx="3" fill="#dd9150"/><rect x="50" y="78" width="52" height="5" rx="2.5" fill="#e6dccf"/><rect x="50" y="88" width="34" height="5" rx="2.5" fill="#e6dccf"/></g>
-      </svg></div>
-      <span class="bn">01</span><h3>Scan your RFID card</h3><p>Tap the card on the reader. Eligibility and the one-vote rule are checked instantly.</p>
-    </article>
-    <article class="booth reveal d1">
-      <div class="stage"><svg viewBox="0 0 200 130" role="img" aria-label="Keypad">
-        <rect x="55" y="8" width="90" height="116" rx="12" fill="#2b1d14"/>
-        <rect x="64" y="16" width="72" height="20" rx="4" fill="#3d3326"/><text x="70" y="31" font-family="monospace" font-size="11" fill="#f0c9a5">Choose: 1-4</text>
-        <rect class="key k1" x="64" y="44" width="21" height="18" rx="4"/><rect class="key" x="89" y="44" width="21" height="18" rx="4"/><rect class="key" x="114" y="44" width="21" height="18" rx="4"/>
-        <rect class="key" x="64" y="66" width="21" height="18" rx="4"/><rect class="key k2" x="89" y="66" width="21" height="18" rx="4"/><rect class="key" x="114" y="66" width="21" height="18" rx="4"/>
-        <rect class="key" x="64" y="88" width="21" height="18" rx="4"/><rect class="key" x="89" y="88" width="21" height="18" rx="4"/><rect class="key k3" x="114" y="88" width="21" height="18" rx="4"/>
-        <text x="119" y="101" font-family="Inter,sans-serif" font-size="12" font-weight="800" fill="#2b1d14">#</text>
-      </svg></div>
-      <span class="bn">02</span><h3>Choose and confirm</h3><p>Press your candidate's number on the keypad, then confirm with #.</p>
-    </article>
-    <article class="booth reveal d2">
-      <div class="stage"><svg viewBox="0 0 200 130" role="img" aria-label="Receipt slip">
-        <g class="slip-move"><rect x="68" y="30" width="64" height="62" rx="4" fill="#fffdfa" stroke="#e0d3c2"/><rect x="76" y="40" width="38" height="5" rx="2" fill="#d9ccbb"/><rect x="76" y="52" width="48" height="5" rx="2" fill="#eadfd1"/><rect x="76" y="64" width="30" height="5" rx="2" fill="#eadfd1"/><circle cx="116" cy="78" r="6" fill="#dd9150"/></g>
-        <rect x="48" y="16" width="104" height="30" rx="10" fill="#2b1d14"/><rect x="62" y="38" width="76" height="5" rx="2.5" fill="#a0592b"/>
-        <circle cx="68" cy="31" r="3.5" fill="#2f7d4f"/>
-      </svg></div>
-      <span class="bn">03</span><h3>Collect your slip</h3><p>The slip shows a transaction ID and constituency, never who you voted for.</p>
-    </article>
-  </div>
-</section>
-
+<script charset="utf-8" src="{% static 'voting/home.js' %}"></script>
 {% endblock %}

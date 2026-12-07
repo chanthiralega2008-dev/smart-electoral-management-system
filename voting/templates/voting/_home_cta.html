@@ -1,0 +1,13 @@
+<section class="hp-cta reveal">
+  <span class="hp-drift d1" aria-hidden="true"></span><span class="hp-drift d2" aria-hidden="true"></span><span class="hp-drift d3" aria-hidden="true"></span>
+  <h2 class="hp-h2 light">Ready to cast your vote?</h2>
+  <p class="hp-p light">Apply today and be verified before election day.</p>
+  <div class="hp-actions center">
+    {% if request.user.is_authenticated %}
+      {% if not user.is_staff and not is_superadmin %}<a class="hp-btn hp-btn-main" href="{% url 'dashboard' %}">My dashboard <i class="bi bi-arrow-right"></i></a>{% endif %}
+    {% else %}
+      <a class="hp-btn hp-btn-main" href="{% url 'register' %}">Apply now <i class="bi bi-arrow-right"></i></a>
+      <a class="hp-btn hp-btn-line light" href="{% url 'login' %}">Login</a>
+    {% endif %}
+  </div>
+</section>

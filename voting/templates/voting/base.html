@@ -47,7 +47,8 @@
           {% else %}
             <a class="btn btn-sm btn-outline-primary" href="{% url 'superadmin_login' %}"><i class="bi bi-shield-lock"></i> Super admin</a>
             <a class="btn btn-sm btn-outline-primary" href="{% url 'login' %}">Login</a>
-            <a class="btn btn-sm btn-primary" href="{% url 'register' %}">Register</a>
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'register_existing' %}">Register</a>
+            <a class="btn btn-sm btn-primary" href="{% url 'register' %}">Apply</a>
           {% endif %}
         </div>
       </div>

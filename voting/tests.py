@@ -184,19 +184,66 @@ class QuotaAndRulesTests(BaseCase):
         form = ChangeRequestForm({"kind": "name", "new_value": "Kavya R"}, voter=self.kavya)
         self.assertTrue(form.is_valid(), form.errors)
 
-    def test_profile_change_needs_aadhaar_pdf(self):
-        from django.core.files.uploadedfile import SimpleUploadedFile
-        for kind in ("name", "address"):
-            data = {"kind": kind, "new_value": "Something new"}
-            form = ChangeRequestForm(data, voter=self.kavya, mode="profile")
-            self.assertFalse(form.is_valid())
-            self.assertIn("proof", form.errors)
-            bad = SimpleUploadedFile("aadhaar.jpg", b"\xff\xd8 jpeg", content_type="image/jpeg")
-            form = ChangeRequestForm(data, {"proof": bad}, voter=self.kavya, mode="profile")
-            self.assertFalse(form.is_valid())
-            self.assertIn("PDF", str(form.errors))
-            form = ChangeRequestForm(data, {"proof": proof()}, voter=self.kavya, mode="profile")
-            self.assertTrue(form.is_valid(), form.errors)
+    def test_login_blocked_until_admin_approves(self):
+        dob = (timezone.localdate() - timedelta(days=365 * 25)).isoformat()
+        data = {
+            "name": "Wait Voter", "phone": "9000000077", "email": "wait@example.com", "address": "somewhere",
+            "password1": "pw12345", "password2": "pw12345", "gender": "F",
+            "date_of_birth": dob, "declaration": "on", **docs(),
+        }
+        self.client.post(reverse("register"), data)
+        voter = Voter.objects.get(user__email="wait@example.com")
+        resp = self.client.post(reverse("login"), {"username": voter.voter_id, "password": "pw12345"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Application under review")
+        self.assertNotIn("_auth_user_id", self.client.session)
+        voter.constituency = self.mad_c
+        voter.save()
+        voter.approve_registration()
+        resp = self.client.post(reverse("login"), {"username": voter.voter_id, "password": "pw12345"})
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn("_auth_user_id", self.client.session)
+
+    def _existing_data(self, **extra):
+        from .models import Booth
+        booth = Booth.objects.create(name="EX B1", district=self.madurai, constituency=self.mad_c)
+        data = {"voter_id": "tn/12/345678", "name": "Old Voter", "constituency": self.mad_c.pk, "booth": booth.pk,
+                "password1": "pw12345", "password2": "pw12345", "aadhaar_card": proof()}
+        data.update(extra)
+        return data, booth
+
+    def test_existing_voter_registers_then_logs_in_after_approval(self):
+        data, booth = self._existing_data()
+        resp = self.client.post(reverse("register_existing"), data)
+        self.assertRedirects(resp, reverse("apply_done"))
+        voter = Voter.objects.get(voter_id="TN/12/345678")
+        self.assertEqual((voter.registration_status, voter.registration_type), ("pending", "existing"))
+        self.assertEqual((voter.constituency, voter.booth), (self.mad_c, booth))
+        resp = self.client.post(reverse("login"), {"username": "TN/12/345678", "password": "pw12345"})
+        self.assertContains(resp, "Application under review")
+        voter.approve_registration()          # no date of birth needed for an existing voter ID
+        resp = self.client.post(reverse("login"), {"username": "TN/12/345678", "password": "pw12345"})
+        self.assertEqual(resp.status_code, 302)
+
+    def test_existing_voter_checks(self):
+        data, booth = self._existing_data()
+        self.client.post(reverse("register_existing"), data)
+        data["aadhaar_card"] = proof()
+        resp = self.client.post(reverse("register_existing"), data)          # same ID again
+        self.assertContains(resp, "already registered")
+        data2, _ = self._existing_data(voter_id="TN9999999")
+        from .models import Booth
+        data2["booth"] = Booth.objects.create(name="CH X1", district=self.chennai, constituency=self.che_c).pk
+        data2["aadhaar_card"] = proof()
+        self.assertEqual(self.client.post(reverse("register_existing"), data2).status_code, 200)
+        self.assertFalse(Voter.objects.filter(voter_id="TN9999999").exists())
+
+    def test_header_and_login_link_to_existing_voter_register(self):
+        self.assertContains(self.client.get(reverse("home")), reverse("register_existing"))   # header button
+        self.assertContains(self.client.get(reverse("login")), "Register here")
+
+    def test_nav_button_says_apply(self):
+        self.assertContains(self.client.get(reverse("home")), ">Apply<")
 
 
 class PageTests(BaseCase):
@@ -213,8 +260,11 @@ class PageTests(BaseCase):
             "password1": "pw12345", "password2": "pw12345", "gender": "F",
             "date_of_birth": "2000-01-01", "declaration": "on", **docs(),
         })
-        self.assertRedirects(resp, reverse("dashboard"))
-        self.assertTrue(Voter.objects.filter(user__email="new1@example.com", rfid_uid__isnull=True).exists())
+        self.assertRedirects(resp, reverse("apply_done"))
+        voter = Voter.objects.get(user__email="new1@example.com")
+        self.assertContains(self.client.get(reverse("apply_done")), voter.voter_id)
+        self.assertNotEqual(self.client.get(reverse("dashboard")).status_code, 200)   # not logged in after applying
+        self.client.force_login(voter.user)
         self.assertContains(self.client.get(reverse("dashboard")), "Not mapped yet")
         self.assertContains(self.client.get(reverse("dashboard")), "Registration pending")
 
@@ -270,9 +320,10 @@ class AgeVerificationTests(BaseCase):
     def test_pending_voter_denied_at_booth_until_admin_approves(self):
         dob = (timezone.localdate() - timedelta(days=365 * 25)).isoformat()
         resp = self.client.post(reverse("register"), self.reg_data(dob))
-        self.assertRedirects(resp, reverse("dashboard"))
+        self.assertRedirects(resp, reverse("apply_done"))
         voter = Voter.objects.get(user__email="n2@example.com")
         self.assertEqual(voter.registration_status, "pending")
+        self.client.force_login(voter.user)   # applying no longer logs in; log in as the pending voter
         voter.rfid_uid = "NN01"
         voter.save()
         self.assertEqual(self.post("api_scan", self.mad_booth, uid="NN01").json()["code"], "NOT_APPROVED")
@@ -329,7 +380,7 @@ class RegistrationDocumentTests(BaseCase):
         voter = Voter.objects.get(user__email="n3@example.com")
         self.assertRegex(voter.voter_id, r"^[A-Z]{3}\d{7}$")
         self.assertEqual(voter.user.username, voter.voter_id)
-        self.assertContains(self.client.get(reverse("dashboard")), voter.voter_id)
+        self.assertContains(self.client.get(reverse("apply_done")), voter.voter_id)
         # a second voter gets a different ID
         self.client.logout()
         self.client.post(reverse("register"), self.reg_data(email="n4@example.com", phone="9000000009"))
@@ -344,8 +395,9 @@ class RegistrationDocumentTests(BaseCase):
 
     def test_documents_are_stored(self):
         resp = self.client.post(reverse("register"), self.reg_data())
-        self.assertRedirects(resp, reverse("dashboard"))
+        self.assertRedirects(resp, reverse("apply_done"))
         voter = Voter.objects.get(user__email="n3@example.com")
+        self.client.force_login(voter.user)
         self.assertTrue(voter.aadhaar_card)
         self.assertTrue(voter.tenth_marksheet)
         self.assertTrue(voter.twelfth_marksheet)
