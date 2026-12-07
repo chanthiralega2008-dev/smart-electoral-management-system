@@ -139,7 +139,7 @@
 .hp-reader:hover, .hp-reader:focus-visible { border-color: #dd9150; background: #3a2619; outline: none; }
 .hp-reader.pulse::before { content: ""; position: absolute; inset: 0; border-radius: 12px; box-shadow: inset 0 0 0 2px #dd9150; animation: hpPulse 1.4s ease-out infinite; }
 @keyframes hpPulse { 0% { opacity: 1; transform: scale(.96); } 100% { opacity: 0; transform: scale(1.04); } }
-.hp-mini-card { position: absolute; left: 14px; font-size: 1.5rem; color: #fff7ec; animation: hpTap 2.2s ease-in-out infinite; }
+.hp-mini-card { display: none; position: absolute; left: 14px; font-size: 1.5rem; color: #fff7ec; animation: hpTap 2.2s ease-in-out infinite; }
 .hp-reader.done .hp-mini-card { animation: none; opacity: .35; }
 @keyframes hpTap { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(46px); } }
 .hp-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
@@ -419,3 +419,23 @@ html[lang="ta"] .hx-track span { font-family: "Noto Sans Tamil", sans-serif; tex
   .hp-card .hp-num { position: static; display: block; margin: 0 0 .3rem; font-size: 1.3rem; color: #e4c3a2; }
   .hp-card p { font-size: .85rem; line-height: 1.5; }
 }
+
+/* ---- practice booth: draggable RFID card ---- */
+.hp-machine-wrap { position: relative; }
+.hp-vcard { position: absolute; z-index: 5; right: calc(50% + 190px); top: 150px; width: 132px; height: 84px; border-radius: 12px; background: linear-gradient(135deg, #e9a35f, #a0592b); box-shadow: 0 14px 26px rgba(43,29,20,.3), inset 0 1px 0 rgba(255,255,255,.35); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; --dx: 0px; --dy: 0px; transform: translate(var(--dx), var(--dy)) rotate(var(--rot, -9deg)); transition: transform .5s cubic-bezier(.2,.9,.25,1.1), box-shadow .2s, opacity .3s; animation: hpWig 3.4s ease-in-out infinite; }
+.hp-vcard:focus-visible { outline: 3px solid #dd9150; outline-offset: 4px; }
+.hp-vcard.drag { cursor: grabbing; transition: box-shadow .2s; animation: none; --rot: 0deg; box-shadow: 0 26px 40px rgba(43,29,20,.38); }
+.hp-vcard.snap { transition: transform .28s cubic-bezier(.2,.9,.3,1); animation: none; --rot: 0deg; }
+.hp-vcard.off { animation: none; opacity: .55; pointer-events: none; }
+@keyframes hpWig { 0%, 70%, 100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot, -9deg)); } 78% { transform: translate(var(--dx), var(--dy)) rotate(-4deg) translateY(-5px); } 86% { transform: translate(var(--dx), var(--dy)) rotate(-12deg); } }
+.hp-vc-chip { position: absolute; left: 14px; top: 20px; width: 28px; height: 22px; border-radius: 5px; background: linear-gradient(135deg, #ffe6c0, #e0a95f); box-shadow: inset 0 0 0 1px rgba(120,70,20,.35); }
+.hp-vc-w { position: absolute; right: 12px; top: 10px; color: rgba(255,247,236,.9); font-size: 1.2rem; transform: rotate(90deg); }
+.hp-vc-l { position: absolute; left: 14px; height: 6px; border-radius: 3px; background: rgba(255,247,236,.75); }
+.hp-vc-l.a { bottom: 22px; width: 70px; } .hp-vc-l.b { bottom: 11px; width: 44px; background: rgba(255,247,236,.5); }
+.hp-reader.hot { border-color: #dd9150; background: #3a2619; box-shadow: 0 0 0 4px rgba(221,145,80,.35); }
+@media (min-width: 992px) { .hp-demo { grid-template-columns: .85fr 1.15fr; } }
+@media (max-width: 991px) {
+  .hp-machine-wrap { padding-bottom: 120px; }
+  .hp-vcard { right: auto; left: 50%; top: auto; bottom: 8px; margin-left: -66px; --rot: -6deg; }
+}
+@media (prefers-reduced-motion: reduce) { .hp-vcard { animation: none; } }

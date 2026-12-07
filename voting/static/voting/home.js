@@ -69,15 +69,15 @@
   /* practice booth */
   var demo = $('#demo'); if (!demo) return;
   var lcd = $$('div', $('#demoLcd')), ledG = $('#ledG'), ledR = $('#ledR'), reader = $('#demoReader'), hint = $('#demoHint');
-  var slip = $('#demoSlip'), txn = $('#demoTxn');
+  var slip = $('#demoSlip'), txn = $('#demoTxn'), card = $('#demoCard');
   var CAND = [['Asha Devi'], ['Karthik R'], ['Meena S'], ['Suresh K']];
   var T = {
-    en: { idle: ['TAP YOUR CARD', 'ON THE READER', '', ''], chk: ['CHECKING...', '', '', ''], pick: ['CHOOSE CANDIDATE', '', '', ''],
+    en: { idle: ['PLACE YOUR CARD', 'ON THE READER', '', ''], chk: ['CHECKING...', '', '', ''], pick: ['CHOOSE CANDIDATE', '', '', ''],
       conf: ['CONFIRM VOTE?', '', '# YES    * BACK', ''], done: ['VOTE RECORDED', 'THANK YOU', '', ''], bad: ['INVALID KEY', 'PRESS 1 TO 4', '', ''],
-      h: { idle: 'Step 1: tap the card on the reader (click the reader).', pick: 'Step 2: press a candidate number, 1 to 4.', conf: 'Step 3: press # to confirm, or * to go back.', done: 'Done. Your slip is printing. This was only a practice.' } },
-    ta: { idle: ['கார்டை தொடவும்', 'ரீடரில்', '', ''], chk: ['சரிபார்க்கிறது...', '', '', ''], pick: ['வேட்பாளர் தேர்வு', '', '', ''],
+      h: { idle: 'Step 1: drag the card with your mouse and place it on the reader.', pick: 'Step 2: press a candidate number, 1 to 4.', conf: 'Step 3: press # to confirm, or * to go back.', done: 'Done. Your slip is printing. This was only a practice.' } },
+    ta: { idle: ['கார்டை வைக்கவும்', 'ரீடரில்', '', ''], chk: ['சரிபார்க்கிறது...', '', '', ''], pick: ['வேட்பாளர் தேர்வு', '', '', ''],
       conf: ['வாக்கை உறுதிசெய்?', '', '# ஆம்   * பின்', ''], done: ['வாக்கு பதிவானது', 'நன்றி', '', ''], bad: ['தவறான எண்', '1 முதல் 4', '', ''],
-      h: { idle: 'படி 1: ரீடரில் கார்டை தொடவும் (ரீடரை கிளிக் செய்யவும்).', pick: 'படி 2: வேட்பாளர் எண்ணை (1 முதல் 4) அழுத்தவும்.', conf: 'படி 3: உறுதிசெய்ய # அல்லது பின்செல்ல * அழுத்தவும்.', done: 'முடிந்தது. சீட்டு அச்சாகிறது. இது பயிற்சி மட்டுமே.' } }
+      h: { idle: 'படி 1: கார்டை இழுத்து ரீடரின் மேல் வைக்கவும்.', pick: 'படி 2: வேட்பாளர் எண்ணை (1 முதல் 4) அழுத்தவும்.', conf: 'படி 3: உறுதிசெய்ய # அல்லது பின்செல்ல * அழுத்தவும்.', done: 'முடிந்தது. சீட்டு அச்சாகிறது. இது பயிற்சி மட்டுமே.' } }
   };
   var state = 'idle', choice = 0, timer = null;
   var L = function () { return TA() ? T.ta : T.en; };
@@ -86,6 +86,7 @@
   var setHint = function (k) { hint.textContent = L().h[k] || ''; };
   var render = function () {
     var t = L();
+    if (card) card.classList.toggle('off', state !== 'idle');
     if (state === 'idle') { show(t.idle); leds(0, 0); setHint('idle'); reader.classList.add('pulse'); reader.classList.remove('done'); }
     else if (state === 'pick') { var r = t.pick.slice(); CAND.forEach(function (c, i) { r[i + 1] = (i + 1) + ' ' + c[0]; }); r = [r[0], r[1] + '   ' + r[2], r[3] + '   ' + r[4], '']; r = [t.pick[0], '1 ' + CAND[0][0], '2 ' + CAND[1][0], '3 ' + CAND[2][0]]; show(r, false); lcd[3].textContent = '3 ' + CAND[2][0]; lcd[3].textContent = '4 ' + CAND[3][0]; lcd[2].textContent = '3 ' + CAND[2][0]; lcd[1].textContent = '1 ' + CAND[0][0] + '  2 ' + CAND[1][0]; lcd[2].textContent = '3 ' + CAND[2][0] + '  4 ' + CAND[3][0]; lcd[3].textContent = ''; leds(1, 0); setHint('pick'); reader.classList.remove('pulse'); reader.classList.add('done'); }
     else if (state === 'conf') { var c = t.conf.slice(); c[1] = choice + ' ' + CAND[choice - 1][0]; show(c, false); leds(1, 0); setHint('conf'); }
@@ -100,7 +101,7 @@
   var key = function (k) {
     var b = $('[data-k="' + (k === '*' ? '\\*' : k) + '"]', demo) || null;
     $$('#demoKeys button').forEach(function (x) { if (x.getAttribute('data-k') === k) { x.classList.add('press'); setTimeout(function () { x.classList.remove('press'); }, 140); } });
-    if (state === 'idle') { tap(); return; }
+    if (state === 'idle') { slideTap(); return; }
     if (state === 'pick') {
       if (/^[1-4]$/.test(k)) { choice = +k; state = 'conf'; render(); }
       else if (k !== '*' && k !== '#') { show(L().bad, false); leds(0, 1); setTimeout(function () { if (state === 'pick') render(); }, 900); }
@@ -112,7 +113,45 @@
       }
     }
   };
-  reader.addEventListener('click', tap);
+  /* draggable card */
+  var cdx = 0, cdy = 0, busy = false;
+  var setPos = function (x, y) { cdx = x; cdy = y; card.style.setProperty('--dx', x + 'px'); card.style.setProperty('--dy', y + 'px'); };
+  var homeRect = function () { var r = card.getBoundingClientRect(); return { cx: r.left - cdx + r.width / 2, cy: r.top - cdy + r.height / 2, w: r.width, h: r.height }; };
+  var overReader = function (cx, cy) { var r = reader.getBoundingClientRect(); return cx > r.left - 24 && cx < r.right + 24 && cy > r.top - 30 && cy < r.bottom + 30; };
+  var toReader = function () { var h = homeRect(), r = reader.getBoundingClientRect(); setPos(r.left + r.width / 2 - h.cx, r.top + r.height / 2 - h.cy); };
+  var finish = function () {
+    tap();
+    setTimeout(function () { card.classList.remove('snap'); setPos(0, 0); busy = false; }, 1250);
+  };
+  var slideTap = function () {
+    if (state !== 'idle' || busy || !card) { tap(); return; }
+    busy = true; card.classList.add('snap'); toReader(); setTimeout(finish, 420);
+  };
+  if (card) {
+    var sx = 0, sy = 0, bx = 0, by = 0, dragging = false, home = null;
+    card.addEventListener('pointerdown', function (e) {
+      if (state !== 'idle' || busy) return;
+      dragging = true; home = homeRect(); sx = e.clientX; sy = e.clientY; bx = cdx; by = cdy;
+      card.classList.remove('snap'); card.classList.add('drag');
+      try { card.setPointerCapture(e.pointerId); } catch (x) {}
+      e.preventDefault();
+    });
+    card.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      setPos(bx + e.clientX - sx, by + e.clientY - sy);
+      reader.classList.toggle('hot', overReader(home.cx + cdx, home.cy + cdy));
+    });
+    var drop = function (e) {
+      if (!dragging) return; dragging = false;
+      card.classList.remove('drag'); reader.classList.remove('hot');
+      if (overReader(home.cx + cdx, home.cy + cdy) && state === 'idle') { busy = true; card.classList.add('snap'); toReader(); setTimeout(finish, 300); }
+      else { setPos(0, 0); }
+    };
+    card.addEventListener('pointerup', drop); card.addEventListener('pointercancel', drop);
+    card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); slideTap(); } });
+    window.addEventListener('resize', function () { if (!busy && !dragging) setPos(0, 0); });
+  }
+  reader.addEventListener('click', slideTap);
   $$('#demoKeys button').forEach(function (b) { b.addEventListener('click', function () { key(b.getAttribute('data-k')); }); });
   document.addEventListener('keydown', function (e) {
     var r = demo.getBoundingClientRect(); if (r.bottom < 0 || r.top > window.innerHeight) return;
