@@ -125,6 +125,8 @@ def dashboard(request):
         "complaints": voter.complaints.all()[:10],
         "temp_requests": voter.temp_requests.select_related("destination_district", "booth")[:10],
         "notifications": voter.notifications.all()[:10],
+        "roll_open": __import__("voting.rules", fromlist=["roll_status"]).roll_status()["open"],
+        "outstation_open": __import__("voting.rules", fromlist=["outstation_status"]).outstation_status()["open"],
     }
     return render(request, "voting/dashboard.html", context)
 
@@ -134,6 +136,10 @@ def change_request_new(request):
     blocked = _require_approved(request)
     if blocked:
         return blocked
+    from .rules import roll_notice, roll_status
+
+    if not roll_status()["open"]:
+        return render(request, "voting/locked.html", {"notice": roll_notice()})
     mode = "booth" if request.GET.get("kind") == "booth" else "profile"
     form = ChangeRequestForm(request.POST or None, request.FILES or None, voter=request.voter, mode=mode)
     if request.method == "POST" and form.is_valid():
@@ -165,6 +171,14 @@ def temp_request_new(request):
     blocked = _require_approved(request)
     if blocked:
         return blocked
+    from .rules import outstation_notice, outstation_status
+
+    if not outstation_status()["open"]:
+        return render(request, "voting/locked.html", {
+            "notice": outstation_notice(),
+            "lock_title": "Outstation request is locked",
+            "lock_text": "Outstation voting requests are closed for this election.",
+        })
     form = TempRequestForm(request.POST or None, request.FILES or None, voter=request.voter)
     if request.method == "POST" and form.is_valid():
         form.save()

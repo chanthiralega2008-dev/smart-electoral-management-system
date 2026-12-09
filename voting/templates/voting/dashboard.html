@@ -1,5 +1,7 @@
 {% extends "voting/base.html" %}
+{% load static %}
 {% block title %}My dashboard{% endblock %}
+{% block head %}<link href="{% static 'voting/dashboard.css' %}" rel="stylesheet">{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>My dashboard</h1><div class="ta">என் வாக்காளர் பக்கம்</div></div></div>
 {% if voter.registration_status == 'pending' %}
@@ -7,94 +9,130 @@
 {% elif voter.registration_status == 'rejected' %}
 <div class="alert alert-danger"><strong>Registration rejected.</strong> {{ voter.registration_note }}</div>
 {% endif %}
-<div class="row g-3 mb-3">
-  <div class="col-lg-8">
-    <div class="card h-100"><div class="card-body">
-      <div class="d-flex justify-content-between flex-wrap gap-2">
-        <div class="profile-top">
-          <div class="avatar">{{ voter.name|slice:":1"|upper }}</div>
-          <div>
-          <h4 class="mb-1">{{ voter.name }}</h4>
-          <div class="text-secondary">Voter ID <span class="id-chip">{{ voter.voter_id }}</span> &middot; {{ voter.phone }}</div>
-          </div>
-        </div>
-        <div>
-          {% if voted %}<span class="badge text-bg-success fs-6">Vote recorded</span>
-          {% else %}<span class="badge text-bg-secondary fs-6">Not voted yet</span>{% endif %}
-        </div>
+
+<section class="vd-top">
+  <article class="vd-card">
+    <div class="vd-card-head">
+      <span class="vd-label"><i class="bi bi-person-vcard"></i> Voter card</span>
+      <span class="vd-chip" aria-hidden="true"></span>
+    </div>
+    <div class="vd-who">
+      <div class="vd-avatar">{{ voter.name|slice:":1"|upper }}</div>
+      <div class="vd-who-t">
+        <h2>{{ voter.name }}</h2>
+        <div class="vd-id"><span>{{ voter.voter_id }}</span>{% if voter.phone %}<small>{{ voter.phone }}</small>{% endif %}</div>
       </div>
-      <hr>
-      <div class="row small">
-        <div class="col-sm-6 mb-2"><div class="text-secondary">Constituency</div><strong>{{ voter.constituency.name|default:"Will be set by the administrator" }}</strong></div>
-        <div class="col-sm-6 mb-2"><div class="text-secondary">Home district</div><strong>{{ voter.home_district.name|default:"-" }}</strong></div>
-        <div class="col-sm-6 mb-2"><div class="text-secondary">You vote in</div><strong>{{ voting_place.name|default:"-" }}</strong>{% if voting_place != voter.home_district %} <span class="badge text-bg-info">Outstation</span>{% endif %}</div>
-        <div class="col-sm-6 mb-2"><div class="text-secondary">Polling booth</div>{% if voter.booth %}<strong>{{ voter.booth.name }}</strong>{% else %}<span class="text-secondary">Any booth of your district</span>{% endif %}</div>
-        <div class="col-sm-6 mb-2"><div class="text-secondary">RFID card</div>
-          {% if voter.rfid_uid %}<strong>Mapped ({{ voter.rfid_uid }})</strong>{% else %}<span class="text-danger">Not mapped yet. The administrator will map your card.</span>{% endif %}
-        </div>
-        <div class="col-sm-12"><div class="text-secondary">Address</div>{{ voter.address }}</div>
+      {% if voted %}<span class="vd-state ok"><i class="bi bi-check-circle-fill"></i> Vote recorded</span>
+      {% else %}<span class="vd-state"><i class="bi bi-hourglass-split"></i> Not voted yet</span>{% endif %}
+    </div>
+    <dl class="vd-grid">
+      <div><dt>Constituency</dt><dd>{{ voter.constituency.name|default:"Will be set by the administrator" }}</dd></div>
+      <div><dt>Home district</dt><dd>{{ voter.home_district.name|default:"-" }}</dd></div>
+      <div><dt>You vote in</dt><dd>{{ voting_place.name|default:"-" }}{% if voting_place != voter.home_district %} <span class="badge text-bg-info">Outstation</span>{% endif %}</dd></div>
+      <div><dt>Polling booth</dt><dd>{% if voter.booth %}{{ voter.booth.name }}{% else %}<span class="muted">Any booth of your district</span>{% endif %}</dd></div>
+      <div><dt>RFID card</dt><dd>{% if voter.rfid_uid %}Mapped ({{ voter.rfid_uid }}){% else %}<span class="bad">Not mapped yet. The administrator will map your card.</span>{% endif %}</dd></div>
+      <div class="wide"><dt>Address</dt><dd>{{ voter.address }}</dd></div>
+    </dl>
+  </article>
+
+  <aside class="vd-elec">
+    <span class="vd-label dark"><i class="bi bi-calendar-event"></i> Election</span>
+    {% if election %}
+      <h3>{{ election.name }}</h3>
+      <div class="vd-count" data-date="{{ election.vote_date|date:'Y-m-d' }}"><b class="vd-num">-</b><span class="vd-unit"></span></div>
+      <p class="vd-date">Date: <strong>{{ election.vote_date|date:"d M Y" }}</strong></p>
+    {% else %}<p class="vd-date">No active election.</p>{% endif %}
+    <a class="vd-how" href="{% url 'how_to_vote' %}"><span>How to vote / வாக்களிப்பது எப்படி</span><i class="bi bi-arrow-right"></i></a>
+  </aside>
+</section>
+
+<ol class="vd-steps" aria-label="Progress">
+  <li class="done"><i class="bi bi-file-earmark-check"></i><b>Applied</b></li>
+  <li class="{% if voter.registration_status == 'approved' %}done{% elif voter.registration_status == 'rejected' %}fail{% else %}now{% endif %}"><i class="bi bi-patch-check"></i><b>Verified</b></li>
+  <li class="{% if voter.rfid_uid %}done{% elif voter.registration_status == 'approved' %}now{% endif %}"><i class="bi bi-credit-card-2-front"></i><b>RFID mapped</b></li>
+  <li class="{% if voted %}done{% elif voter.rfid_uid %}now{% endif %}"><i class="bi bi-box-arrow-in-down"></i><b>Voted</b></li>
+</ol>
+
+<section class="vd-actions">
+  {% if outstation_open %}<a class="vd-act main" href="{% url 'temp_request_new' %}"><i class="bi bi-geo-alt"></i><span class="t">Outstation voting request</span><span class="s">Open <i class="bi bi-arrow-right"></i></span></a>
+  {% else %}<span class="vd-act off" aria-disabled="true"><i class="bi bi-lock-fill"></i><span class="t">Outstation voting request</span><span class="s">Locked</span></span>{% endif %}
+  {% if roll_open %}<a class="vd-act" href="{% url 'change_request_new' %}?kind=booth"><i class="bi bi-door-open"></i><span class="t">Booth change request</span><span class="s">Open <i class="bi bi-arrow-right"></i></span></a>
+  {% else %}<span class="vd-act off" aria-disabled="true"><i class="bi bi-lock-fill"></i><span class="t">Booth change request</span><span class="s">Locked</span></span>{% endif %}
+  {% if roll_open %}<a class="vd-act" href="{% url 'change_request_new' %}?kind=profile"><i class="bi bi-pencil-square"></i><span class="t">Name / address change</span><span class="s">Open <i class="bi bi-arrow-right"></i></span></a>
+  {% else %}<span class="vd-act off" aria-disabled="true"><i class="bi bi-lock-fill"></i><span class="t">Name / address change</span><span class="s">Locked</span></span>{% endif %}
+</section>
+
+<section class="vd-bottom">
+  <div class="vd-panel">
+    <ul class="nav nav-pills vd-tabs" role="tablist">
+      <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#vdBooth" type="button" role="tab">Booth <em>{{ booth_requests|length }}</em></button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#vdOut" type="button" role="tab">Outstation <em>{{ temp_requests|length }}</em></button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#vdName" type="button" role="tab">Name / address <em>{{ change_requests|length }}</em></button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#vdComp" type="button" role="tab">Complaints <em>{{ complaints|length }}</em></button></li>
+    </ul>
+    <div class="tab-content">
+      <div class="tab-pane fade show active" id="vdBooth" role="tabpanel">
+        <p class="vd-cap">Booth change requests <small>(current booth: {{ voter.booth.name|default:"not assigned" }})</small></p>
+        <div class="table-responsive"><table class="table mb-0">
+          <thead><tr><th>Old booth</th><th>New booth</th><th>Reason</th><th>Status</th><th>Note</th></tr></thead>
+          <tbody>
+          {% for r in booth_requests %}
+            <tr><td>{{ r.old_booth.name|default:"-" }}</td><td>{{ r.new_booth.name|default:"-" }}</td><td>{{ r.new_value|truncatechars:40 }}</td>
+                <td>{% include "voting/_status.html" with status=r.status %}</td><td>{{ r.admin_note|default:"" }}</td></tr>
+          {% empty %}<tr><td colspan="5" class="text-secondary">No booth change requests yet.</td></tr>{% endfor %}
+          </tbody></table></div>
       </div>
-    </div></div>
+      <div class="tab-pane fade" id="vdOut" role="tabpanel">
+        <p class="vd-cap">Outstation voting requests</p>
+        <div class="table-responsive"><table class="table mb-0">
+          <thead><tr><th>District</th><th>Status</th><th>Booth</th><th>Time slot</th><th>Note</th></tr></thead>
+          <tbody>
+          {% for r in temp_requests %}
+            <tr><td>{{ r.destination_district.name }}</td><td>{% include "voting/_status.html" with status=r.status %}</td>
+                <td>{{ r.booth.name|default:"-" }}</td><td>{% if r.slot_time %}{{ r.slot_time|time:"h:i A" }}{% else %}-{% endif %}</td><td>{{ r.admin_note|default:"" }}</td></tr>
+          {% empty %}<tr><td colspan="5" class="text-secondary">No requests yet.</td></tr>{% endfor %}
+          </tbody></table></div>
+      </div>
+      <div class="tab-pane fade" id="vdName" role="tabpanel">
+        <p class="vd-cap">Name / address change requests</p>
+        <div class="table-responsive"><table class="table mb-0">
+          <thead><tr><th>Type</th><th>New value</th><th>Status</th></tr></thead><tbody>
+          {% for r in change_requests %}
+            <tr><td>{{ r.get_kind_display }}</td><td>{{ r.new_value|truncatechars:40 }}</td><td>{% include "voting/_status.html" with status=r.status %}</td></tr>
+          {% empty %}<tr><td colspan="3" class="text-secondary">No requests yet.</td></tr>{% endfor %}
+          </tbody></table></div>
+      </div>
+      <div class="tab-pane fade" id="vdComp" role="tabpanel">
+        <p class="vd-cap">Complaints <a class="vd-mini" href="{% url 'complaint_new' %}">Register a complaint</a></p>
+        <div class="table-responsive"><table class="table mb-0">
+          <thead><tr><th>Subject</th><th>Status</th><th>Reply</th></tr></thead><tbody>
+          {% for c in complaints %}
+            <tr><td>{{ c.subject }}</td><td>{% include "voting/_status.html" with status=c.status %}</td><td>{{ c.reply|default:"-"|truncatechars:50 }}</td></tr>
+          {% empty %}<tr><td colspan="3" class="text-secondary">No complaints.</td></tr>{% endfor %}
+          </tbody></table></div>
+      </div>
+    </div>
   </div>
-  <div class="col-lg-4">
-    <div class="card h-100"><div class="card-body">
-      <h6 class="text-secondary">Election</h6>
-      {% if election %}<h5>{{ election.name }}</h5><p class="mb-0">Date: <strong>{{ election.vote_date|date:"d M Y" }}</strong></p>
-      {% else %}<p class="mb-0">No active election.</p>{% endif %}
-      <hr>
-      <a class="btn btn-outline-primary btn-sm w-100" href="{% url 'how_to_vote' %}">How to vote / வாக்களிப்பது எப்படி</a>
-    </div></div>
-  </div>
-</div>
 
-<div class="row g-3 mb-3">
-  <div class="col-md-4"><a class="btn btn-primary w-100 py-3" href="{% url 'temp_request_new' %}">Outstation voting request</a></div>
-  <div class="col-md-4"><a class="btn btn-outline-primary w-100 py-3" href="{% url 'change_request_new' %}?kind=booth">Booth change request</a></div>
-  <div class="col-md-4"><a class="btn btn-outline-primary w-100 py-3" href="{% url 'change_request_new' %}?kind=profile">Name / address change</a></div>
-</div>
-<div class="mb-3"><a class="btn btn-outline-secondary btn-sm" href="{% url 'complaint_new' %}">Register a complaint</a></div>
+  <aside class="vd-notes">
+    <h3><i class="bi bi-bell"></i> Notifications</h3>
+    <ul>
+      {% for n in notifications %}
+        <li><span class="dot"></span><div><p>{{ n.message }}</p><small>{{ n.created_at|date:"d M, h:i A" }}</small></div></li>
+      {% empty %}<li class="empty">No notifications.</li>{% endfor %}
+    </ul>
+  </aside>
+</section>
 
-<div class="card mb-3"><div class="card-header">Booth change requests <small class="text-secondary">(current booth: {{ voter.booth.name|default:"not assigned" }})</small></div>
-<div class="table-responsive"><table class="table mb-0">
-  <thead><tr><th>Old booth</th><th>New booth</th><th>Reason</th><th>Status</th><th>Note</th></tr></thead>
-  <tbody>
-  {% for r in booth_requests %}
-    <tr><td>{{ r.old_booth.name|default:"-" }}</td><td>{{ r.new_booth.name|default:"-" }}</td><td>{{ r.new_value|truncatechars:40 }}</td>
-        <td>{% include "voting/_status.html" with status=r.status %}</td><td>{{ r.admin_note|default:"" }}</td></tr>
-  {% empty %}<tr><td colspan="5" class="text-secondary">No booth change requests yet.</td></tr>{% endfor %}
-  </tbody></table></div></div>
-
-<div class="card mb-3"><div class="card-header">Outstation voting requests</div>
-<div class="table-responsive"><table class="table mb-0">
-  <thead><tr><th>District</th><th>Status</th><th>Booth</th><th>Time slot</th><th>Note</th></tr></thead>
-  <tbody>
-  {% for r in temp_requests %}
-    <tr><td>{{ r.destination_district.name }}</td><td>{% include "voting/_status.html" with status=r.status %}</td>
-        <td>{{ r.booth.name|default:"-" }}</td><td>{% if r.slot_time %}{{ r.slot_time|time:"h:i A" }}{% else %}-{% endif %}</td><td>{{ r.admin_note|default:"" }}</td></tr>
-  {% empty %}<tr><td colspan="5" class="text-secondary">No requests yet.</td></tr>{% endfor %}
-  </tbody></table></div></div>
-
-<div class="row g-3">
-  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Name / address change requests</div>
-  <div class="table-responsive"><table class="table mb-0">
-    <thead><tr><th>Type</th><th>New value</th><th>Status</th></tr></thead><tbody>
-    {% for r in change_requests %}
-      <tr><td>{{ r.get_kind_display }}</td><td>{{ r.new_value|truncatechars:40 }}</td><td>{% include "voting/_status.html" with status=r.status %}</td></tr>
-    {% empty %}<tr><td colspan="3" class="text-secondary">No requests yet.</td></tr>{% endfor %}
-    </tbody></table></div></div></div>
-  <div class="col-lg-6"><div class="card h-100"><div class="card-header">Complaints</div>
-  <div class="table-responsive"><table class="table mb-0">
-    <thead><tr><th>Subject</th><th>Status</th><th>Reply</th></tr></thead><tbody>
-    {% for c in complaints %}
-      <tr><td>{{ c.subject }}</td><td>{% include "voting/_status.html" with status=c.status %}</td><td>{{ c.reply|default:"-"|truncatechars:50 }}</td></tr>
-    {% empty %}<tr><td colspan="3" class="text-secondary">No complaints.</td></tr>{% endfor %}
-    </tbody></table></div></div></div>
-</div>
-
-<div class="card mt-3"><div class="card-header">Notifications</div>
-  <ul class="list-group list-group-flush">
-  {% for n in notifications %}
-    <li class="list-group-item d-flex justify-content-between gap-3"><span>{{ n.message }}</span><small class="text-secondary text-nowrap">{{ n.created_at|date:"d M, h:i A" }}</small></li>
-  {% empty %}<li class="list-group-item text-secondary">No notifications.</li>{% endfor %}
-  </ul></div>
+<script>
+(function () {
+  var c = document.querySelector('.vd-count'); if (!c) return;
+  var ta = document.documentElement.lang === 'ta';
+  var d = new Date(c.dataset.date + 'T00:00:00'), t = new Date(); t.setHours(0, 0, 0, 0);
+  var n = Math.round((d - t) / 86400000), num = c.querySelector('.vd-num'), unit = c.querySelector('.vd-unit');
+  if (n > 0) { num.textContent = n; unit.textContent = ta ? 'நாட்கள் உள்ளன' : (n === 1 ? 'day to go' : 'days to go'); }
+  else if (n === 0) { num.textContent = ta ? 'இன்று' : 'Today'; unit.textContent = ta ? 'தேர்தல் நாள்' : 'Election day'; c.classList.add('live'); }
+  else { num.textContent = ta ? 'முடிந்தது' : 'Ended'; unit.textContent = ta ? 'தேர்தல் முடிந்தது' : 'Election is over'; c.classList.add('over'); }
+})();
+</script>
 {% endblock %}

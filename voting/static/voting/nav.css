@@ -1,0 +1,40 @@
+/* Header: emblem, underline navigation, segmented language switch. Look only; links and logic unchanged. */
+.site-nav.sn { position: relative; padding: .8rem 0; margin-bottom: 1.4rem; border-bottom: 0;
+  background: radial-gradient(circle at 12% -40%, rgba(221,145,80,.22), transparent 45%), linear-gradient(120deg, #2b1d14, #43291a); }
+.site-nav.sn::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px;
+  background: linear-gradient(90deg, #a0592b 0%, #dd9150 50%, #a0592b 100%); }
+.sn .brand { flex-direction: row; align-items: center; gap: .8rem; }
+.sn-emblem { flex: 0 0 auto; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
+  background: rgba(255,255,255,.08); border: 1px solid rgba(240,201,165,.35); box-shadow: inset 0 0 0 4px rgba(255,255,255,.03); }
+.sn-brandtext { display: flex; flex-direction: column; line-height: 1.05; }
+.sn .brand .t1 { font-size: 1.45rem; letter-spacing: .14em; }
+.sn .brand .t2 { font-size: .72rem; margin-top: .2rem; letter-spacing: .02em; }
+.sn .navbar-nav { gap: .2rem; }
+.sn .nav-link { position: relative; background: transparent; border: 0; border-radius: 10px; box-shadow: none; padding: .6rem 1rem; font-weight: 600; font-size: .95rem; color: rgba(255,255,255,.78); transform: none; }
+.sn .nav-link::after { content: ""; position: absolute; left: 1rem; right: 1rem; bottom: .2rem; height: 2px; border-radius: 2px; background: #dd9150; transform: scaleX(0); transform-origin: left; transition: transform .25s ease; }
+.sn .nav-link:hover { background: rgba(255,255,255,.08); color: #fff; border: 0; transform: none; }
+.sn .nav-link:hover::after { transform: scaleX(.5); }
+.sn .nav-link.active { background: rgba(221,145,80,.16); color: #fff; box-shadow: none; border: 0; }
+.sn .nav-link.active::after { transform: scaleX(1); }
+.sn .nav-actions { gap: .55rem !important; }
+.sn-lang { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); }
+.sn-lang a { padding: .3rem .8rem; border-radius: 999px; color: rgba(255,255,255,.75); font-size: .82rem; font-weight: 600; text-decoration: none; line-height: 1.3; }
+.sn-lang a:hover { color: #fff; }
+.sn-lang a.on { background: #dd9150; color: #2b1d14; }
+.sn-sep { width: 1px; height: 24px; background: rgba(255,255,255,.2); margin: 0 .2rem; }
+.sn-link { color: rgba(255,255,255,.85); text-decoration: none; font-weight: 600; font-size: .9rem; padding: .45rem .55rem; border-radius: 8px; display: inline-flex; align-items: center; gap: .35rem; }
+.sn-link:hover { color: #fff; background: rgba(255,255,255,.08); }
+.sn .btn { padding: .48rem 1.15rem; border-radius: 999px; font-size: .9rem; }
+.sn .btn-primary { box-shadow: 0 6px 16px rgba(0,0,0,.28); }
+.sn .btn-primary .bi { margin-left: .25rem; transition: transform .2s; }
+.sn .btn-primary:hover .bi { transform: translateX(3px); }
+@media (max-width: 991px) {
+  .sn .brand .t1 { font-size: 1.2rem; }
+  .sn-emblem { width: 42px; height: 42px; }
+  .sn .navbar-nav { padding-top: .9rem; align-items: stretch; }
+  .sn .nav-link { text-align: left; }
+  .sn .nav-actions { flex-wrap: wrap; padding: .8rem 0 .3rem; }
+  .sn-sep { display: none; }
+}
+html[lang="ta"] .sn .nav-link, html[lang="ta"] .sn-link, html[lang="ta"] .sn .btn { letter-spacing: 0; }
+.sn .nav-link, .sn-link, .sn .btn, .sn-lang a { white-space: nowrap; }

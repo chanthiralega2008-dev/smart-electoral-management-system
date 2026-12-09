@@ -1,0 +1,15 @@
+/* Admin home: each model becomes a small card with its Add / Change buttons. Look only. */
+.dashboard #content-main .module table { display: block; width: 100%; border: 0; }
+.dashboard #content-main .module caption { display: block; width: 100%; box-sizing: border-box; text-align: left; }
+.dashboard #content-main .module tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; padding: 16px; }
+.dashboard #content-main .module tr { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; box-sizing: border-box; padding: 14px 16px 15px; background: var(--a-card, #fffdfa); border: 1px solid var(--hairline-color, #eadfd1); border-left: 4px solid #a0592b; border-radius: 16px; box-shadow: 0 4px 12px rgba(43,29,20,.05); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.dashboard #content-main .module tr:hover { transform: translateY(-3px); border-color: #dd9150; border-left-color: #dd9150; box-shadow: 0 12px 24px rgba(160,89,43,.16); }
+.dashboard #content-main .module tr:last-child { border-bottom: 1px solid var(--hairline-color, #eadfd1); }
+.dashboard #content-main .module th, .dashboard #content-main .module td { display: block; padding: 0; border: 0; background: transparent !important; width: auto; }
+.dashboard #content-main .module th { text-align: left; flex: 0 0 100%; font-size: 1rem; line-height: 1.25; margin-bottom: .15rem; }
+.dashboard #content-main .module td:empty { display: none; }
+.dashboard #content-main .module td { white-space: nowrap; }
+.dashboard #content-main .module .addlink, .dashboard #content-main .module .changelink, .dashboard #content-main .module .viewlink { font-size: .76rem; padding-top: 4px; padding-bottom: 4px; }
+@media (max-width: 575px) { .dashboard #content-main .module tbody { grid-template-columns: 1fr; padding: 12px; } }
+@media (prefers-reduced-motion: reduce) { .dashboard #content-main .module tr { transition: none; } }
+.dashboard #content-main .module th a, .dashboard #content-main .module th a:hover { text-decoration: none; }

@@ -3,3 +3,13 @@ media/
 __pycache__/
 *.pyc
 .env
+venv/
+.venv/
+__pycache__/
+*.pyc
+db.sqlite3
+media/
+*.bak*
+project_dump.txt
+*.ino
+.env

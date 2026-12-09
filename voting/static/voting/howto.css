@@ -1,0 +1,31 @@
+/* How to vote: clean header, centred video, balanced 2-column step cards. Look only. */
+.htv-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin: .4rem 0 1.4rem; padding: 1.2rem 1.6rem; background: #fff; border: 1px solid #eadfd1; border-left: 6px solid #a0592b; border-radius: 18px; box-shadow: 0 8px 22px rgba(43,29,20,.06); }
+.htv-head h2 { margin: 0; font-family: "Oswald", sans-serif; text-transform: uppercase; font-size: 1.9rem; letter-spacing: .02em; color: #2b1d14; }
+.htv-head .ta { font-family: "Noto Sans Tamil", sans-serif; color: #a0592b; font-weight: 600; font-size: .98rem; }
+html[lang="ta"] .htv-head h2 { font-family: "Noto Sans Tamil", sans-serif; text-transform: none; letter-spacing: 0; font-size: 1.5rem; }
+.htv-switch { display: flex; flex-wrap: nowrap; list-style: none; margin: 0; padding: .25rem; gap: .2rem; background: #f7f1e8; border: 1px solid #eadfd1; border-radius: 999px; }
+.htv-switch .nav-link { border: 0; border-radius: 999px; padding: .4rem 1.2rem; font-weight: 600; color: #6f6256; background: transparent; }
+.htv-switch .nav-link.active { background: #a0592b; color: #fff; }
+
+.htv-video { max-width: 880px; margin: 0 auto 1.6rem; background: #2b1d14; border-radius: 22px; padding: .8rem; box-shadow: 0 16px 34px rgba(43,29,20,.2); }
+.htv-video-h { display: flex; align-items: center; gap: .55rem; color: #f3e2d2; font-weight: 600; font-size: .92rem; padding: .2rem .5rem .7rem; }
+.htv-video-h i { color: #dd9150; font-size: 1.15rem; }
+.htv-video video { display: block; width: 100%; border-radius: 14px; background: #120c08; }
+
+.htv-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.htv-card { box-sizing: border-box; margin: 0; align-items: flex-start; padding: 1.2rem 1.3rem; border-radius: 18px; transition: transform .2s, box-shadow .2s, border-color .2s; }
+.htv-card > div { min-width: 0; }
+.htv-card:hover { transform: translateY(-3px); border-color: #dd9150; box-shadow: 0 12px 24px rgba(160,89,43,.14); }
+.htv-tag { display: inline-block; margin-bottom: .35rem; padding: .12rem .7rem; border-radius: 999px; background: #f3e2d2; color: #86471f; font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.tamil .htv-tag { letter-spacing: 0; text-transform: none; font-size: .8rem; }
+html[lang="ta"] .htv-tag { letter-spacing: 0; text-transform: none; font-size: .8rem; }
+.htv-card.done { background: #eef8f1; border-color: #bfe2cb; }
+.htv-card.done .step-no { background: #2f9e5a; }
+.htv-card.done .htv-tag { background: #d3ecdb; color: #1f7a3d; }
+
+.htv-note { display: flex; gap: .9rem; align-items: flex-start; margin-top: 1.2rem; padding: 1rem 1.3rem; border-radius: 18px; background: #fff3d6; border: 1px solid #f0d9a0; color: #4a3716; }
+.htv-note > i { font-size: 1.6rem; color: #a0592b; flex: 0 0 auto; }
+.htv-note .tamil { margin-top: .4rem; }
+
+@media (max-width: 767px) { .htv-cards { grid-template-columns: 1fr; } .htv-head h2 { font-size: 1.6rem; } }
+@media (prefers-reduced-motion: reduce) { .htv-card { transition: none; } }

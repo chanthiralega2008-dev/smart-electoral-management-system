@@ -10,7 +10,7 @@ from django.utils import timezone
 from .forms import ChangeRequestForm, TempRequestForm
 from .models import (
     Booth, Candidate, ChangeRequest, Constituency, District, Election,
-    Notification, TempVotingRequest, Vote, VoteLog, Voter,
+    Notification, Pincode, TempVotingRequest, Vote, VoteLog, Voter,
 )
 
 
@@ -34,6 +34,7 @@ class BaseCase(TestCase):
                 Candidate.objects.create(constituency=const, number=i, name=f"{n}-{const.pk}", party="P")
         self.mad_booth = Booth.objects.create(name="Mad Booth", district=self.madurai)
         self.che_booth = Booth.objects.create(name="Che Booth", district=self.chennai)
+        Pincode.objects.create(code="625001", constituency=self.mad_c)
         self.election = Election.objects.create(
             name="Test", vote_date=timezone.localdate() + timedelta(days=45), is_active=True
         )
@@ -177,7 +178,7 @@ class QuotaAndRulesTests(BaseCase):
         self.assertFalse(form.is_valid())
         self.assertIn("proof", form.errors)
         form = ChangeRequestForm(
-            {"kind": "address", "new_value": "New street"}, {"proof": proof()}, voter=self.kavya
+            {"kind": "address", "new_value": "New street", "new_pincode": "625001"}, {"proof": proof()}, voter=self.kavya
         )
         self.assertTrue(form.is_valid(), form.errors)
         # a name change needs no proof
@@ -187,7 +188,7 @@ class QuotaAndRulesTests(BaseCase):
     def test_login_blocked_until_admin_approves(self):
         dob = (timezone.localdate() - timedelta(days=365 * 25)).isoformat()
         data = {
-            "name": "Wait Voter", "phone": "9000000077", "email": "wait@example.com", "address": "somewhere",
+            "name": "Wait Voter", "phone": "9000000077", "email": "wait@example.com", "address": "somewhere", "pincode": "625001",
             "password1": "pw12345", "password2": "pw12345", "gender": "F",
             "date_of_birth": dob, "declaration": "on", **docs(),
         }
@@ -256,7 +257,7 @@ class PageTests(BaseCase):
 
     def test_register_and_dashboard(self):
         resp = self.client.post(reverse("register"), {
-            "name": "New Voter", "phone": "9000000000", "email": "new1@example.com", "address": "somewhere",
+            "name": "New Voter", "phone": "9000000000", "email": "new1@example.com", "address": "somewhere", "pincode": "625001",
             "password1": "pw12345", "password2": "pw12345", "gender": "F",
             "date_of_birth": "2000-01-01", "declaration": "on", **docs(),
         })
@@ -288,7 +289,7 @@ class PageTests(BaseCase):
 class AgeVerificationTests(BaseCase):
     def reg_data(self, dob):
         return {
-            "name": "N", "phone": "9000000001", "email": "n2@example.com", "address": "a",
+            "name": "N", "phone": "9000000001", "email": "n2@example.com", "address": "a", "pincode": "625001",
             "date_of_birth": dob, "password1": "pw12345", "password2": "pw12345",
             "gender": "F", "declaration": "on", **docs(),
         }
@@ -300,11 +301,8 @@ class AgeVerificationTests(BaseCase):
         self.client.post(reverse("register"), self.reg_data(dob))
         voter = Voter.objects.get(user__email="n2@example.com")
         self.assertEqual(voter.user.email, "n2@example.com")
-        self.assertIsNone(voter.constituency)
-        with self.assertRaises(ValueError):          # the administrator must set the constituency first
-            voter.approve_registration()
-        voter.constituency = self.mad_c
-        voter.save()
+        self.assertEqual(voter.constituency, self.mad_c)
+        self.assertIsNotNone(voter.booth)
         with self.captureOnCommitCallbacks(execute=True):
             voter.approve_registration()
         self.assertEqual(len(mail.outbox), 1)
@@ -359,7 +357,7 @@ class RegistrationDocumentTests(BaseCase):
     def reg_data(self, **extra):
         data = {
             "name": "N", "phone": "9000000002", "email": "n3@example.com",
-            "address": "a", "date_of_birth": "2000-01-01", "gender": "F",
+            "address": "a", "pincode": "625001", "date_of_birth": "2000-01-01", "gender": "F",
             "password1": "pw12345", "password2": "pw12345", "declaration": "on", **docs(),
         }
         data.update(extra)
@@ -402,7 +400,7 @@ class RegistrationDocumentTests(BaseCase):
         self.assertTrue(voter.tenth_marksheet)
         self.assertTrue(voter.twelfth_marksheet)
         self.assertEqual(voter.registration_status, "pending")
-        self.assertIsNone(voter.constituency)
+        self.assertEqual(voter.constituency.name, "Madurai Central")
         self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)   # dashboard works without a constituency
 
 
@@ -515,4 +513,5 @@ class BoothPerConstituencyTests(BaseCase):
         )
         voter.approve_registration()
         voter.refresh_from_db()
-        self.assertEqual(voter.booth, self.b1)
+        self.assertEqual(voter.booth.constituency, self.mad_c)
+        self.assertEqual(len(voter.rfid_uid), 8)

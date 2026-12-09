@@ -1,0 +1,5 @@
+<div class="fp-field {{ extra }}{% if f.errors %} has-err{% endif %}">
+  <label class="form-label" for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %}<span class="fp-req" aria-hidden="true"> *</span>{% endif %}</label>
+  {{ f }}
+  {% for e in f.errors %}<div class="fp-err"><i class="bi bi-exclamation-circle"></i><span>{{ e }}</span></div>{% endfor %}
+</div>

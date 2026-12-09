@@ -19,6 +19,8 @@ from .models import (
     VoteLog,
     Voter,
 )
+from .models import Pincode
+from .rules import checks
 from .audit import log_activity
 from .services import get_active_election, notify
 
@@ -61,7 +63,7 @@ class BoothAdmin(admin.ModelAdmin):
 class VoterAdmin(admin.ModelAdmin):
     list_display = [
         "voter_id", "name", "phone", "constituency", "booth", "date_of_birth", "age_on_election",
-        "aadhaar_link", "tenth_link", "twelfth_link", "registration_type", "registration_status", "rfid_uid",
+        "aadhaar_link", "tenth_link", "twelfth_link", "registration_type", "registration_status", "system_check", "rfid_uid",
     ]
     list_filter = ["registration_status", "constituency__district", "constituency"]
     search_fields = ["voter_id", "name", "phone", "rfid_uid"]
@@ -80,6 +82,15 @@ class VoterAdmin(admin.ModelAdmin):
         day = election.vote_date if election else timezone.localdate()
         age = obj.age_on(day)
         return "-" if age is None else age
+
+    @admin.display(description="System check")
+    def system_check(self, obj):
+        rows = checks(obj)
+        bad = [label for _, label, ok, _d in rows if not ok]
+        if not bad:
+            return format_html('<span style="color:#1f7a3d;font-weight:600">{}/{} passed</span>', len(rows), len(rows))
+        return format_html('<span style="color:#b03a2e;font-weight:600" title="{}">{}/{} passed</span>',
+                           "; ".join(bad), len(rows) - len(bad), len(rows))
 
     def _link(self, f, text):
         return format_html('<a href="{}" target="_blank">{}</a>', f.url, text) if f else "-"
@@ -340,3 +351,10 @@ class AdminActivityAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(Pincode)
+class PincodeAdmin(admin.ModelAdmin):
+    list_display = ["code", "area", "constituency"]
+    list_filter = ["constituency__district", "constituency"]
+    search_fields = ["code", "area", "constituency__name"]

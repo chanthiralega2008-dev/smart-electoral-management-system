@@ -1,22 +1,45 @@
 {% extends "voting/base.html" %}
+{% load static %}
 {% block title %}Register with your Voter ID{% endblock %}
+{% block head %}<link href="{% static 'voting/register.css' %}" rel="stylesheet">{% endblock %}
 {% block content %}
-<div class="row justify-content-center"><div class="col-lg-7">
+<div class="row justify-content-center"><div class="col-12">
   <div class="page-head"><h1>Register with your Voter ID</h1></div>
-  <div class="card"><div class="card-header">Existing voter registration</div>
+  <div class="card fp-card"><div class="card-header">Existing voter registration</div>
   <div class="card-body">
     <div class="alert alert-info">Already have a Voter ID? Register here. After the administrator verifies your details you can log in with your Voter ID and password.</div>
-    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+    <form method="post" enctype="multipart/form-data" class="fp-form" novalidate>{% csrf_token %}
       {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-      {% for field in form %}
-        <div class="mb-3">
-          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-          {{ field }}
-          {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+
+      <section class="fp-sec">
+        <h3 class="fp-h"><i class="bi bi-person-vcard"></i>Your details</h3>
+        <div class="fp-grid">
+          {% include "voting/_regfield.html" with f=form.voter_id %}
+          {% include "voting/_regfield.html" with f=form.name %}
+          {% include "voting/_regfield.html" with f=form.aadhaar_card extra="fp-full" %}
         </div>
-      {% endfor %}
-      <button class="btn btn-primary">Register</button>
-      <a class="btn btn-link" href="{% url 'register' %}">Back</a>
+      </section>
+
+      <section class="fp-sec">
+        <h3 class="fp-h"><i class="bi bi-geo-alt"></i>Voting place</h3>
+        <div class="fp-grid">
+          {% include "voting/_regfield.html" with f=form.constituency %}
+          {% include "voting/_regfield.html" with f=form.booth %}
+        </div>
+      </section>
+
+      <section class="fp-sec">
+        <h3 class="fp-h"><i class="bi bi-shield-lock"></i>Create a password</h3>
+        <div class="fp-grid">
+          {% include "voting/_regfield.html" with f=form.password1 %}
+          {% include "voting/_regfield.html" with f=form.password2 %}
+        </div>
+      </section>
+
+      <div class="fp-actions">
+        <button class="btn btn-primary">Register</button>
+        <a class="btn btn-link" href="{% url 'register' %}">Back</a>
+      </div>
     </form>
   </div></div>
 </div></div>

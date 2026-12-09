@@ -1,4 +1,4 @@
-/* =====================================================================
+﻿/* =====================================================================
    Voter Portal - warm terracotta theme
    Rounded app shell, bold condensed headings, soft cards, light motion.
    ===================================================================== */
@@ -44,7 +44,7 @@ a { text-underline-offset: 3px; }
 .skip-link:focus { left: 0; }
 
 /* ---------- app shell ---------- */
-.app-shell { max-width: none; margin: 1cm; background: var(--shell); border-radius: 28px; box-shadow: 0 30px 70px rgba(43,29,20,.28); overflow: hidden; }
+.app-shell { max-width: none; margin: .5cm; background: var(--shell); border-radius: 28px; box-shadow: 0 30px 70px rgba(43,29,20,.28); overflow: hidden; }
 .page { padding: 0 2.2rem 2.4rem; }
 @media (max-width: 767px) { .app-shell { margin: .5cm; border-radius: 20px; } .page { padding: 0 1.1rem 1.6rem; } }
 

@@ -35,6 +35,20 @@ class Constituency(models.Model):
         return f"{self.name} ({self.district.name})"
 
 
+class Pincode(models.Model):
+    """PIN code -> constituency. The registration form uses it to choose constituency and booth automatically."""
+
+    code = models.CharField(max_length=6, unique=True)
+    constituency = models.ForeignKey(Constituency, on_delete=models.CASCADE, related_name="pincodes")
+    area = models.CharField(max_length=80, blank=True)
+
+    class Meta:
+        ordering = ["code"]
+
+    def __str__(self):
+        return f"{self.code} - {self.constituency.name}"
+
+
 class Candidate(models.Model):
     """`number` is the key the voter presses on the 4x3 keypad (1-9)."""
 
@@ -108,6 +122,7 @@ class Voter(models.Model):
     name = models.CharField(max_length=80)
     phone = models.CharField(max_length=15, help_text="Mobile number for vote notifications")
     address = models.TextField()
+    pincode = models.CharField(max_length=6, blank=True, help_text="PIN code from the address proof. Chooses the constituency and booth.")
     constituency = models.ForeignKey(
         Constituency, on_delete=models.PROTECT, related_name="voters", null=True, blank=True,
         help_text="Set by the administrator after checking the Aadhaar address.",
@@ -171,8 +186,15 @@ class Voter(models.Model):
 
         election = get_active_election()
         day = election.vote_date if election else timezone.localdate()
+        from .rules import auto_assign, verification_failures
+
+        if self.constituency_id is None and self.pincode:
+            auto_assign(self)
         if self.constituency_id is None:
             raise ValueError(f"{self.name}: choose the constituency (from the Aadhaar address) before approving.")
+        problems = verification_failures(self)
+        if problems:
+            raise ValueError(f"{self.name}: " + "; ".join(problems))
         if self.registration_type != "existing":
             age = self.age_on(day)
             if age is None:
@@ -182,7 +204,13 @@ class Voter(models.Model):
         self.registration_status = "approved"
         self.registration_note = note
         if self.booth_id is None:
-            self.booth = Booth.objects.filter(constituency=self.constituency).order_by("name").first()
+            from .rules import assign_booth
+
+            self.booth = assign_booth(self.constituency, exclude=self)
+        if not self.rfid_uid:
+            from .rules import new_rfid_code
+
+            self.rfid_uid = new_rfid_code()       # unique code; replace with the real card UID later
         self.save()
         notify(self, "Your registration is approved. You are verified as an eligible voter (18+).")
 
@@ -207,6 +235,7 @@ class ChangeRequest(models.Model):
     voter = models.ForeignKey(Voter, on_delete=models.CASCADE, related_name="change_requests")
     kind = models.CharField(max_length=15, choices=KIND_CHOICES)
     new_value = models.TextField(blank=True, help_text="New name, new address or the REASON for a booth change")
+    new_pincode = models.CharField(max_length=6, blank=True, help_text="PIN code of the new address (address change)")
     old_booth = models.ForeignKey(Booth, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     new_booth = models.ForeignKey(Booth, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
     proof = models.FileField(
@@ -232,6 +261,10 @@ class ChangeRequest(models.Model):
             voter.name = self.new_value
         elif self.kind == "address":
             voter.address = self.new_value
+            if self.new_pincode:
+                from .rules import apply_pincode
+
+                apply_pincode(voter, self.new_pincode)      # may move the voter to another constituency and booth
         elif self.kind == "booth":
             if self.new_booth is None:
                 raise ValueError("No new booth selected.")

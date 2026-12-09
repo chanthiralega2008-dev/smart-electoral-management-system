@@ -62,6 +62,8 @@ class RegisterForm(BootstrapMixin, forms.Form):
                              error_messages={"invalid": "Enter a 10-digit mobile number."})
     email = forms.EmailField(label="Email (notifications are sent here)")
     address = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}))
+    pincode = forms.RegexField(regex=r"^\d{6}$", label="PIN code",
+                               error_messages={"invalid": "Enter the 6-digit PIN code of your address."})
     declaration = forms.BooleanField(
         label="I declare that I am an Indian citizen, the details are true, and I am not registered as a voter anywhere else."
     )
@@ -86,8 +88,20 @@ class RegisterForm(BootstrapMixin, forms.Form):
             )
         return dob
 
+    def clean_pincode(self):
+        from .rules import pincode_constituency
+
+        code = self.cleaned_data["pincode"]
+        if pincode_constituency(code) is None:
+            raise forms.ValidationError("This PIN code is not served by any constituency in this system.")
+        return code
+
     def clean(self):
         data = super().clean()
+        from .rules import freeze_message, roll_status
+
+        if not roll_status()["open"]:
+            raise forms.ValidationError(freeze_message("New voter applications"))
         if data.get("password1") and data.get("password1") != data.get("password2"):
             self.add_error("password2", "Passwords do not match.")
         if data.get("password1"):
@@ -101,13 +115,17 @@ class RegisterForm(BootstrapMixin, forms.Form):
         d = self.cleaned_data
         voter_id = Voter.generate_voter_id()          # issued by the system, not typed by the user
         user = User.objects.create_user(username=voter_id, email=d["email"], password=d["password1"])
-        return Voter.objects.create(
+        voter = Voter.objects.create(
             user=user, voter_id=voter_id, name=d["name"], phone=d["phone"], address=d["address"],
             date_of_birth=d["date_of_birth"], gender=d["gender"],
             aadhaar_card=d["aadhaar_card"], tenth_marksheet=d["tenth_marksheet"],
-            twelfth_marksheet=d["twelfth_marksheet"],
+            twelfth_marksheet=d["twelfth_marksheet"], pincode=d["pincode"],
             registration_status="pending",
         )
+        from .rules import auto_assign
+
+        auto_assign(voter)            # constituency and booth come from the PIN code
+        return voter
 
 
 class ExistingVoterRegisterForm(BootstrapMixin, forms.Form):
@@ -163,11 +181,12 @@ class ChangeRequestForm(BootstrapMixin, forms.ModelForm):
 
     class Meta:
         model = ChangeRequest
-        fields = ["kind", "new_value", "new_booth", "proof"]
+        fields = ["kind", "new_value", "new_pincode", "new_booth", "proof"]
         labels = {
             "kind": "What do you want to change?",
             "new_value": "New name / new address / reason for booth change",
             "new_booth": "New booth (for booth change, inside your constituency)",
+            "new_pincode": "PIN code of the new address (address change)",
             "proof": "Proof (required for address change; optional for booth change)",
         }
         widgets = {"new_value": forms.Textarea(attrs={"rows": 3})}
@@ -189,6 +208,7 @@ class ChangeRequestForm(BootstrapMixin, forms.ModelForm):
             self.fields["proof"].label = "Proof (optional, for example a medical certificate)"
             self.fields["proof"].help_text = ""
             self.instance.kind = "booth"
+            del self.fields["new_pincode"]
         elif self.mode == "profile":
             del self.fields["new_booth"]
             self.fields["kind"].choices = [("", "---------")] + [c for c in ChangeRequest.KIND_CHOICES if c[0] != "booth"]
@@ -201,6 +221,19 @@ class ChangeRequestForm(BootstrapMixin, forms.ModelForm):
         if self.mode == "booth":
             data["kind"] = "booth"
         kind = data.get("kind")
+        if kind in ("name", "address", "booth"):
+            from .rules import freeze_message, roll_status
+
+            if not roll_status()["open"]:
+                raise forms.ValidationError(freeze_message("Name, address and booth changes"))
+        if kind == "address":
+            from .rules import pincode_constituency
+
+            pin = (data.get("new_pincode") or "").strip()
+            if not pin:
+                self.add_error("new_pincode", "Enter the PIN code of the new address.")
+            elif not (pin.isdigit() and len(pin) == 6) or pincode_constituency(pin) is None:
+                self.add_error("new_pincode", "This PIN code is not served by any constituency in this system.")
         if kind in ("name", "address") and not (data.get("new_value") or "").strip():
             self.add_error("new_value", "Enter the new value.")
         if kind == "booth":
