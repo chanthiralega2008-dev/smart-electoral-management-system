@@ -70,6 +70,7 @@
         {% include "voting/_wfield.html" with f=form.password1 %}
         {% include "voting/_wfield.html" with f=form.password2 %}
       </div>
+      <div style="margin:1rem 0">{% include "voting/_photo_widget.html" %}</div>
       <div class="rw-check">{{ form.declaration }}<label for="{{ form.declaration.id_for_label }}">{{ form.declaration.label }}</label></div>
       {% for e in form.declaration.errors %}<div class="rw-err">{{ e }}</div>{% endfor %}
     </div>

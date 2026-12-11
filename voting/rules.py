@@ -208,3 +208,20 @@ def outstation_notice():
                 f"Last day: {last:%d-%m-%Y} ({left} day(s) left).")
     return (f"Outstation voting requests are closed. They had to be made at least {st['days']} days before the election "
             f"({st['election'].vote_date:%d-%m-%Y}). The last day was {last:%d-%m-%Y}.")
+
+
+
+# ----------------------------------------------------------------- voter photo
+def photo_state(voter, election=None):
+    """needed / update / pending / approved / rejected for the active election. 'open' follows the same freeze as the roll."""
+    from .services import get_active_election
+
+    election = election or get_active_election()
+    st = roll_status(election)
+    if election is None:
+        return {"state": "none", "open": st["open"], "election": None, "last_day": None}
+    if voter.photo_election_id == election.pk and voter.photo_status in ("pending", "approved", "rejected"):
+        state = voter.photo_status
+    else:
+        state = "update" if voter.photo else "needed"
+    return {"state": state, "open": st["open"], "election": election, "last_day": st["last_day"]}

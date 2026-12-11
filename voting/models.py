@@ -150,6 +150,14 @@ class Voter(models.Model):
         Booth, on_delete=models.SET_NULL, null=True, blank=True, related_name="assigned_voters",
         help_text="Polling booth of the voter (inside the voter's constituency). Changed by a booth change request.",
     )
+    # --- voter photo (one per election, refreshed before each election) ---
+    PHOTO_STATUS = [("none", "Not uploaded"), ("pending", "Waiting for admin"), ("approved", "Verified"), ("rejected", "Rejected")]
+    photo = models.FileField(upload_to="voter_photos/", blank=True, help_text="Face photo taken for the election")
+    face_patterns = models.JSONField(default=list, blank=True)
+    photo_status = models.CharField(max_length=10, choices=PHOTO_STATUS, default="none")
+    photo_election = models.ForeignKey("Election", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    photo_uploaded_at = models.DateTimeField(null=True, blank=True)
+    photo_note = models.CharField(max_length=200, blank=True)
 
     class Meta:
         ordering = ["voter_id"]

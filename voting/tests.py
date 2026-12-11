@@ -244,7 +244,7 @@ class QuotaAndRulesTests(BaseCase):
         self.assertContains(self.client.get(reverse("login")), "Register here")
 
     def test_nav_button_says_apply(self):
-        self.assertContains(self.client.get(reverse("home")), ">Apply<")
+        self.assertContains(self.client.get(reverse("home")), ">Apply ")
 
 
 class PageTests(BaseCase):

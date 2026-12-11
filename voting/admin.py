@@ -63,11 +63,13 @@ class BoothAdmin(admin.ModelAdmin):
 class VoterAdmin(admin.ModelAdmin):
     list_display = [
         "voter_id", "name", "phone", "constituency", "booth", "date_of_birth", "age_on_election",
-        "aadhaar_link", "tenth_link", "twelfth_link", "registration_type", "registration_status", "system_check", "rfid_uid",
+        "aadhaar_link", "tenth_link", "twelfth_link", "registration_type", "registration_status", "photo_badge", "system_check", "rfid_uid",
     ]
-    list_filter = ["registration_status", "constituency__district", "constituency"]
+    list_filter = ["registration_status", "photo_status", "constituency__district", "constituency"]
     search_fields = ["voter_id", "name", "phone", "rfid_uid"]
-    actions = ["approve_registrations", "reject_registrations"]
+    actions = ["approve_registrations", "reject_registrations", "approve_photos", "reject_photos"]
+    exclude = ["face_patterns"]
+    readonly_fields = ["photo_preview"]
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
@@ -106,6 +108,45 @@ class VoterAdmin(admin.ModelAdmin):
     @admin.display(description="12th")
     def twelfth_link(self, obj):
         return self._link(obj.twelfth_marksheet, "View")
+
+    @admin.display(description="Photo")
+    def photo_badge(self, obj):
+        colors = {"approved": "#1f7a3d", "pending": "#a0592b", "rejected": "#b03a2e"}
+        text = obj.get_photo_status_display()
+        if obj.photo_note and "duplicate" in obj.photo_note.lower():
+            text += " (duplicate?)"
+        return format_html('<span style="color:{};font-weight:600" title="{}">{}</span>',
+                           colors.get(obj.photo_status, "#7a6a5c"), obj.photo_note, text)
+
+    @admin.display(description="Photo preview")
+    def photo_preview(self, obj):
+        if not obj.photo:
+            return "-"
+        return format_html('<a href="{0}" target="_blank"><img src="{0}" style="height:150px;border-radius:10px"></a><div>{1}</div>',
+                           obj.photo.url, obj.photo_note)
+
+    @admin.action(description="Approve photo (face is clear)")
+    def approve_photos(self, request, queryset):
+        done = 0
+        for voter in queryset.filter(photo_status="pending"):
+            voter.photo_status = "approved"
+            voter.save(update_fields=["photo_status"])
+            notify(voter, "Your photo is verified.")
+            log_activity(request, "Approved voter photo", voter, voter.photo_note)
+            done += 1
+        self.message_user(request, f"{done} photo(s) approved.", level=messages.SUCCESS)
+
+    @admin.action(description="Reject photo (not clear / wrong person)")
+    def reject_photos(self, request, queryset):
+        done = 0
+        for voter in queryset.filter(photo_status="pending"):
+            voter.photo_status = "rejected"
+            voter.photo_note = "Photo not clear."
+            voter.save(update_fields=["photo_status", "photo_note"])
+            notify(voter, "Your photo was not accepted. Please upload it again.")
+            log_activity(request, "Rejected voter photo", voter, "Photo not clear.")
+            done += 1
+        self.message_user(request, f"{done} photo(s) rejected.", level=messages.WARNING)
 
     @admin.action(description="Approve registration (documents checked, 18+, constituency set)")
     def approve_registrations(self, request, queryset):

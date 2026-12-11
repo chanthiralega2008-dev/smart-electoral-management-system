@@ -127,8 +127,43 @@ def dashboard(request):
         "notifications": voter.notifications.all()[:10],
         "roll_open": __import__("voting.rules", fromlist=["roll_status"]).roll_status()["open"],
         "outstation_open": __import__("voting.rules", fromlist=["outstation_status"]).outstation_status()["open"],
+        "photo": __import__("voting.rules", fromlist=["photo_state"]).photo_state(voter, election),
     }
     return render(request, "voting/dashboard.html", context)
+
+
+@voter_required
+def photo_upload(request):
+    """Voter uploads (or refreshes) the face photo for the active election."""
+    from .facephoto import save_photo
+    from .rules import photo_state
+    from .services import notify
+
+    voter = request.voter
+    election = get_active_election()
+    ps = photo_state(voter, election)
+    if election is None:
+        messages.info(request, "No active election.")
+        return redirect("dashboard")
+    if ps["state"] == "approved":
+        messages.info(request, "Your photo is already verified for this election.")
+        return redirect("dashboard")
+    if not ps["open"]:
+        messages.warning(request, "Photo upload is closed for this election.")
+        return redirect("dashboard")
+    if request.method == "POST":
+        ok, err = save_photo(
+            voter, election,
+            data_url=request.POST.get("photo_data", ""),
+            upload=request.FILES.get("photo_file"),
+            patterns_text=request.POST.get("face_patterns", ""),
+        )
+        if ok:
+            notify(voter, "Photo received. The administrator will verify it.")
+            messages.success(request, "Photo received. The administrator will verify it.")
+            return redirect("dashboard")
+        messages.error(request, err)
+    return render(request, "voting/photo_upload.html", {"voter": voter, "election": election, "ps": ps})
 
 
 @voter_required

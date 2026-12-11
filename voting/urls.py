@@ -15,6 +15,7 @@ urlpatterns = [
     path("login/", auth_views.LoginView.as_view(template_name="voting/login.html", authentication_form=VoterLoginForm), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("dashboard/", views.dashboard, name="dashboard"),
+    path("photo/", views.photo_upload, name="photo_upload"),
     path("request/change/", views.change_request_new, name="change_request_new"),
     path("request/complaint/", views.complaint_new, name="complaint_new"),
     path("request/outstation/", views.temp_request_new, name="temp_request_new"),

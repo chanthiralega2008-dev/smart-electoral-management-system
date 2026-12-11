@@ -9,6 +9,7 @@
 {% elif voter.registration_status == 'rejected' %}
 <div class="alert alert-danger"><strong>Registration rejected.</strong> {{ voter.registration_note }}</div>
 {% endif %}
+{% include "voting/_photo_status.html" %}
 
 <section class="vd-top">
   <article class="vd-card">

@@ -1,0 +1,16 @@
+{% load static %}
+{% if photo.election and photo.state != 'none' %}
+<link href="{% static 'voting/photo.css' %}" rel="stylesheet">
+{% if photo.state == 'approved' %}
+<div class="ph-banner ok"><div class="ph-t"><i class="bi bi-person-check"></i><div><span class="ph-chip ok">Verified</span><b>Your photo is verified</b><span class="ph-sub">{{ photo.election.name }}</span></div></div></div>
+{% elif photo.state == 'pending' %}
+<div class="ph-banner"><div class="ph-t"><i class="bi bi-hourglass-split"></i><div><span class="ph-chip">Submitted, waiting for admin</span><b>Photo received</b><span class="ph-sub">{{ photo.election.name }}</span></div></div></div>
+{% else %}
+<div class="ph-banner {% if photo.state == 'rejected' %}bad{% endif %}"><div class="ph-t"><i class="bi bi-camera"></i><div>
+  {% if photo.state == 'rejected' %}<span class="ph-chip bad">Rejected, upload again</span>{% elif photo.state == 'update' %}<span class="ph-chip">Update needed</span>{% else %}<span class="ph-chip">Photo needed</span>{% endif %}
+  <b>Upload your photo</b><span class="ph-sub">{{ photo.election.name }}</span>
+  {% if not photo.open %}<span class="ph-sub">Photo upload is closed for this election.</span>{% endif %}
+</div></div>
+{% if photo.open %}<a class="btn btn-primary" href="{% url 'photo_upload' %}">Upload photo</a>{% endif %}</div>
+{% endif %}
+{% endif %}

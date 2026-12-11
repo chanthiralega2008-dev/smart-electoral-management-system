@@ -1,0 +1,20 @@
+{% load static %}
+<div class="pw">
+  <div class="pw-head">
+    <div><b>Your photo</b><small>Needed to check your face at the booth</small></div>
+    <button type="button" class="pw-voice">Voice</button>
+  </div>
+  <ol class="pw-steps"><li>Look straight</li><li>Turn one side</li><li>Turn other side</li><li>Hold still</li></ol>
+  <div class="pw-stage"><video class="pw-video" playsinline muted></video><canvas class="pw-canvas"></canvas></div>
+  <img class="pw-preview" alt="Your photo">
+  <div class="pw-msg" aria-live="polite"></div>
+  <div class="pw-actions">
+    <button type="button" class="btn btn-primary pw-start" data-t-start="Start camera">Start camera</button>
+    <button type="button" class="btn btn-outline-secondary pw-retake" style="display:none">Take again</button>
+  </div>
+  <div class="pw-note">Sit in good light, face the camera and follow the voice. No cap, mask or dark glasses.</div>
+  <input type="hidden" name="photo_data" class="pw-data">
+  <input type="hidden" name="face_patterns" class="pw-pat">
+</div>
+<link href="{% static 'voting/photo.css' %}" rel="stylesheet">
+<script src="{% static 'voting/photo.js' %}?v=2" defer></script>

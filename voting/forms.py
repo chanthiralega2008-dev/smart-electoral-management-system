@@ -64,6 +64,8 @@ class RegisterForm(BootstrapMixin, forms.Form):
     address = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}))
     pincode = forms.RegexField(regex=r"^\d{6}$", label="PIN code",
                                error_messages={"invalid": "Enter the 6-digit PIN code of your address."})
+    photo_data = forms.CharField(required=False, widget=forms.HiddenInput)
+    face_patterns = forms.CharField(required=False, widget=forms.HiddenInput)
     declaration = forms.BooleanField(
         label="I declare that I am an Indian citizen, the details are true, and I am not registered as a voter anywhere else."
     )
@@ -125,6 +127,7 @@ class RegisterForm(BootstrapMixin, forms.Form):
         from .rules import auto_assign
 
         auto_assign(voter)            # constituency and booth come from the PIN code
+        _attach_photo(voter, d)
         return voter
 
 
@@ -138,6 +141,8 @@ class ExistingVoterRegisterForm(BootstrapMixin, forms.Form):
     aadhaar_card = forms.FileField(label="Aadhaar card")
     constituency = forms.ModelChoiceField(queryset=Constituency.objects.select_related("district"), label="Constituency")
     booth = forms.ModelChoiceField(queryset=Booth.objects.select_related("district", "constituency"), label="Booth")
+    photo_data = forms.CharField(required=False, widget=forms.HiddenInput)
+    face_patterns = forms.CharField(required=False, widget=forms.HiddenInput)
     password1 = forms.CharField(widget=forms.PasswordInput, label="Password")
     password2 = forms.CharField(widget=forms.PasswordInput, label="Confirm password")
 
@@ -169,11 +174,13 @@ class ExistingVoterRegisterForm(BootstrapMixin, forms.Form):
     def save(self):
         d = self.cleaned_data
         user = User.objects.create_user(username=d["voter_id"], password=d["password1"])
-        return Voter.objects.create(
+        voter = Voter.objects.create(
             user=user, voter_id=d["voter_id"], name=d["name"], phone="", address="",
             constituency=d["constituency"], booth=d["booth"], aadhaar_card=d["aadhaar_card"],
             registration_status="pending", registration_type="existing",
         )
+        _attach_photo(voter, d)
+        return voter
 
 
 class ChangeRequestForm(BootstrapMixin, forms.ModelForm):
@@ -306,3 +313,16 @@ class TempRequestForm(BootstrapMixin, forms.ModelForm):
         if commit:
             obj.save()
         return obj
+
+
+
+def _attach_photo(voter, data):
+    """Optional face photo given while registering. It never stops the registration."""
+    if not data.get("photo_data"):
+        return
+    try:
+        from .facephoto import save_photo
+
+        save_photo(voter, get_active_election(), data_url=data["photo_data"], patterns_text=data.get("face_patterns", ""))
+    except Exception as exc:
+        print(f"[PHOTO ERROR] {exc}")
