@@ -59,8 +59,22 @@ class BoothAdmin(admin.ModelAdmin):
     readonly_fields = []
 
 
+class VoterAdminForm(forms.ModelForm):
+    class Meta:
+        model = Voter
+        fields = "__all__"
+
+    def clean(self):
+        data = super().clean()
+        if self.instance.pk and "registration_status" in self.changed_data and data.get("registration_status") == "rejected" \
+                and not (data.get("registration_note") or "").strip():
+            self.add_error("registration_note", "Write the reason. The voter is told by notification and email.")
+        return data
+
+
 @admin.register(Voter)
 class VoterAdmin(admin.ModelAdmin):
+    form = VoterAdminForm
     list_display = [
         "voter_id", "name", "phone", "constituency", "booth", "date_of_birth", "age_on_election",
         "aadhaar_link", "tenth_link", "twelfth_link", "registration_type", "registration_status", "photo_badge", "system_check", "rfid_uid",
@@ -72,7 +86,11 @@ class VoterAdmin(admin.ModelAdmin):
     readonly_fields = ["photo_preview"]
 
     def save_model(self, request, obj, form, change):
+        was = Voter.objects.filter(pk=obj.pk).values_list("registration_status", flat=True).first() if change else None
         super().save_model(request, obj, form, change)
+        if change and was != "rejected" and obj.registration_status == "rejected":
+            note = (obj.registration_note or "").strip()
+            notify(obj, f"Your registration was rejected. Reason: {note}" if note else "Your registration was rejected.")
         if change:
             tracked = [f for f in ("rfid_uid", "constituency", "booth", "registration_status") if f in form.changed_data]
             if tracked:
@@ -161,14 +179,17 @@ class VoterAdmin(admin.ModelAdmin):
         if done:
             self.message_user(request, f"{done} registration(s) approved.", level=messages.SUCCESS)
 
-    @admin.action(description="Reject registration")
+    @admin.action(description="Reject registration (write the reason)")
     def reject_registrations(self, request, queryset):
-        done = 0
-        for voter in queryset.filter(registration_status="pending"):
-            voter.reject_registration("Age proof could not be verified.")
-            log_activity(request, "Rejected voter registration", voter, "Age proof could not be verified.")
-            done += 1
-        self.message_user(request, f"{done} registration(s) rejected.", level=messages.WARNING)
+        from .admin_reject import reject_with_reason
+
+        def do(voter, reason):
+            if voter.registration_status != "pending":
+                return False
+            voter.reject_registration(reason)
+            return True
+
+        return reject_with_reason(self, request, queryset, "Reject registration", do, "Rejected voter registration")
 
 
 class _DecisionAdmin(admin.ModelAdmin):
@@ -189,14 +210,17 @@ class _DecisionAdmin(admin.ModelAdmin):
         if done:
             self.message_user(request, f"{done} request(s) approved.", level=messages.SUCCESS)
 
-    @admin.action(description="Reject selected pending requests")
+    @admin.action(description="Reject selected pending requests (write the reason)")
     def reject_selected(self, request, queryset):
-        done = 0
-        for obj in queryset.filter(status="pending"):
-            obj.reject("Please contact the administrator.")
-            log_activity(request, f"Rejected {obj._meta.verbose_name}", obj)
-            done += 1
-        self.message_user(request, f"{done} request(s) rejected.", level=messages.WARNING)
+        from .admin_reject import reject_with_reason
+
+        def do(obj, reason):
+            if obj.status != "pending":
+                return False
+            obj.reject(reason)
+            return True
+
+        return reject_with_reason(self, request, queryset, "Reject requests", do, f"Rejected {queryset.model._meta.verbose_name}")
 
 
 class ChangeRequestAdminForm(forms.ModelForm):
@@ -228,6 +252,8 @@ class ChangeRequestAdminForm(forms.ModelForm):
     def clean(self):
         data = super().clean()
         inst = self.instance
+        if inst.pk and inst.status == "pending" and data.get("status") == "rejected" and not (data.get("admin_note") or "").strip():
+            self.add_error("admin_note", "Write the reason. The voter is told by notification and email.")
         if inst.pk and inst.kind == "address" and inst.status == "pending" and data.get("status") == "approved":
             c, b = data.get("assign_constituency"), data.get("assign_booth")
             if not c:
@@ -289,12 +315,44 @@ class ChangeRequestAdmin(_DecisionAdmin):
         return "-"
 
 
+class TempRequestAdminForm(forms.ModelForm):
+    class Meta:
+        model = TempVotingRequest
+        fields = ["status", "admin_note"]
+
+    def clean(self):
+        data = super().clean()
+        if self.instance.pk and self.instance.status == "pending" and data.get("status") == "rejected" \
+                and not (data.get("admin_note") or "").strip():
+            self.add_error("admin_note", "Write the reason. The voter is told by notification and email.")
+        return data
+
+
 @admin.register(TempVotingRequest)
 class TempVotingRequestAdmin(_DecisionAdmin):
+    form = TempRequestAdminForm
+
     list_display = ["voter", "home", "destination_district", "quota", "proof_link", "status", "booth", "slot_time"]
     list_filter = ["status", "destination_district", "election"]
     search_fields = ["voter__voter_id", "voter__name"]
     readonly_fields = ["voter", "election", "destination_district", "temp_address", "proof", "booth", "slot_time", "created_at", "decided_at"]
+
+    def save_model(self, request, obj, form, change):
+        before = TempVotingRequest.objects.filter(pk=obj.pk).values_list("status", flat=True).first() if change else None
+        if before == "pending" and obj.status in ("approved", "rejected"):
+            decision, note = obj.status, obj.admin_note
+            obj.status = "pending"
+            try:
+                if decision == "rejected":
+                    obj.reject(note)
+                    log_activity(request, "Rejected outstation request", obj, note)
+                else:
+                    obj.approve(note)
+                    log_activity(request, "Approved outstation request", obj, note)
+            except ValueError as exc:
+                self.message_user(request, f"{obj}: {exc}", level=messages.ERROR)
+            return
+        super().save_model(request, obj, form, change)
 
     @admin.display(description="Home district")
     def home(self, obj):

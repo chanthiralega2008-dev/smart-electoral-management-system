@@ -228,7 +228,7 @@ class Voter(models.Model):
         self.registration_status = "rejected"
         self.registration_note = note
         self.save()
-        notify(self, f"Your registration was rejected. {note}".strip())
+        notify(self, f"Your registration was rejected. Reason: {note}" if note else "Your registration was rejected.")
 
     def __str__(self):
         return f"{self.name} ({self.voter_id})"
@@ -293,7 +293,7 @@ class ChangeRequest(models.Model):
         self.admin_note = note
         self.decided_at = timezone.now()
         self.save()
-        notify(self.voter, f"Your {self.get_kind_display().lower()} request was rejected. {note}".strip())
+        notify(self.voter, f"Your {self.get_kind_display().lower()} request was rejected. Reason: {note}" if note else f"Your {self.get_kind_display().lower()} request was rejected.")
 
 
 class Complaint(models.Model):
@@ -387,7 +387,7 @@ class TempVotingRequest(models.Model):
         self.admin_note = note
         self.decided_at = timezone.now()
         self.save()
-        notify(self.voter, f"Your request to vote in {self.destination_district.name} was rejected. {note}".strip())
+        notify(self.voter, f"Your request to vote in {self.destination_district.name} was rejected. Reason: {note}" if note else f"Your request to vote in {self.destination_district.name} was rejected.")
 
 
 class Vote(models.Model):

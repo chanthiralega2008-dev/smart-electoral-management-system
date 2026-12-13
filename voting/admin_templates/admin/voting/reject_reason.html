@@ -1,0 +1,20 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<div style="max-width:640px">
+  <p>You are rejecting <strong>{{ objects|length }}</strong> item(s). Write the reason. The voter will get it in the dashboard notification and by email.</p>
+  <ul>{% for o in objects %}<li>{{ o }}</li>{% endfor %}</ul>
+  <form method="post">{% csrf_token %}
+    {% for o in objects %}<input type="hidden" name="{{ action_checkbox_name }}" value="{{ o.pk }}">{% endfor %}
+    <input type="hidden" name="action" value="{{ action }}">
+    <input type="hidden" name="apply" value="1">
+    {{ form.non_field_errors }}
+    <p><label for="{{ form.reason.id_for_label }}"><strong>{{ form.reason.label }}</strong></label></p>
+    {{ form.reason.errors }}
+    {{ form.reason }}
+    <p style="margin-top:14px">
+      <button type="submit" class="button default" style="background:#a0592b;color:#fff;padding:8px 18px;border:0;border-radius:8px">Reject and send reason</button>
+      <a href="../" style="margin-left:14px">Cancel</a>
+    </p>
+  </form>
+</div>
+{% endblock %}
