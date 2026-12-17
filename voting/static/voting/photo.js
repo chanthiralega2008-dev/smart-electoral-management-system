@@ -34,6 +34,9 @@
       straight: "Look straight at the camera",
       left: "Turn your head to your LEFT",
       right: "Turn your head to your RIGHT",
+      up: "Look UP (raise your chin)",
+      down: "Look DOWN (lower your chin)",
+      chip0: "Look straight", chip1: "Move 1", chip2: "Move 2", chip3: "Move 3", chip4: "Move 4", chip5: "Hold still",
       hold: "Good. Hold still",
       done: "Photo taken",
       far: "Come a little closer", near: "Move a little back", center: "Keep your face in the middle",
@@ -50,6 +53,9 @@
       straight: "கேமராவை நேராகப் பாருங்கள்",
       left: "உங்கள் தலையை இடது பக்கம் திருப்புங்கள்",
       right: "உங்கள் தலையை வலது பக்கம் திருப்புங்கள்",
+      up: "மேலே பாருங்கள் (தாடையை உயர்த்துங்கள்)",
+      down: "கீழே பாருங்கள் (தாடையைத் தாழ்த்துங்கள்)",
+      chip0: "நேராகப் பாருங்கள்", chip1: "அசைவு 1", chip2: "அசைவு 2", chip3: "அசைவு 3", chip4: "அசைவு 4", chip5: "அசையாமல்",
       hold: "நல்லது. அசையாமல் இருங்கள்",
       done: "புகைப்படம் எடுக்கப்பட்டது",
       far: "கொஞ்சம் அருகில் வாருங்கள்", near: "கொஞ்சம் பின்னால் செல்லுங்கள்", center: "முகத்தை நடுவில் வைத்திருங்கள்",
@@ -74,6 +80,7 @@
     }
     if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
     startBtn.textContent = T.start;
+    if (steps) { steps.innerHTML = ""; ["chip0","chip1","chip2","chip3","chip4","chip5"].forEach(function (k) { var li = document.createElement("li"); li.textContent = T[k]; steps.appendChild(li); }); }
     var opt = null, running = false, stream = null, voiceOn = true, timer = null;
     var work = document.createElement("canvas");
 
@@ -97,6 +104,13 @@
       var L = pts[36], R = pts[45], N = pts[30], ed = Math.abs(R.x - L.x) || 1;
       return (N.x - (L.x + R.x) / 2) / ed;   /* raw video: >0 = user turned LEFT, <0 = user turned RIGHT */
     }
+    function pitch(pts) {
+      var ey = 0, my = 0, i;
+      for (i = 36; i <= 47; i++) ey += pts[i].y; ey /= 12;
+      for (i = 48; i <= 67; i++) my += pts[i].y; my /= 20;
+      return (pts[30].y - ey) / ((my - ey) || 1);   /* up: smaller, down: bigger than the straight value */
+    }
+    var relaxY = false;
     function brightness() {
       var w = 40, h = 30; work.width = w; work.height = h;
       var c = work.getContext("2d"); c.drawImage(video, 0, 0, w, h);
@@ -138,7 +152,7 @@
       if (br > 215) return { t: T.glare, d: d };
       if (w < 0.20) return { t: T.far, d: d };
       if (w > 0.65) return { t: T.near, d: d };
-      if (Math.abs(cx - 0.5) > 0.16 || Math.abs(cy - 0.5) > 0.2) return { t: T.center, d: d };
+      if (Math.abs(cx - 0.5) > 0.16 || Math.abs(cy - 0.5) > (relaxY ? 0.3 : 0.2)) return { t: T.center, d: d };
       return { ok: true, d: d };
     }
 
@@ -179,20 +193,36 @@
       } catch (e) { say(T.cam, false); startBtn.disabled = false; startBtn.textContent = T.start; running = false; return; }
       stage.classList.add("live"); startBtn.style.display = "none";
 
-      var order = Math.random() < 0.5 ? ["left", "right"] : ["right", "left"];
-      var seq = [{ k: "straight" }, { k: order[0] }, { k: order[1] }, { k: "final" }];
-      /* step 0 shows the first turn only after the face is seen straight */
+      var moves = ["left", "right", "up", "down"].sort(function () { return Math.random() - 0.5; });
       mark(0); say(T.straight, false, true);
-      var ok = await until(T.straight, function (d) { return Math.abs(pose(d.landmarks.positions)) < 0.12; }, 700, 20000);
-      for (var i = 1; i <= 2 && ok; i++) {
-        var dir = seq[i].k, sign = dir === "left" ? 1 : -1;
-        mark(i); say(T[dir], false, true);
-        ok = await until(T[dir], function (d) { return pose(d.landmarks.positions) * sign > 0.17; }, 350, 7000);
+      var samples = [];
+      var ok = await until(T.straight, function (d) {
+        var good = Math.abs(pose(d.landmarks.positions)) < 0.12;
+        if (good) samples.push(pitch(d.landmarks.positions));
+        return good;
+      }, 700, 20000);
+      var base = 0.6;
+      if (samples.length) { var tail = samples.slice(-5).sort(function (a, b) { return a - b; }); base = tail[Math.floor(tail.length / 2)]; }
+      relaxY = true;
+      for (var i = 0; i < 4 && ok; i++) {
+        var mv = moves[i];
+        mark(i + 1); say(T[mv], false, true);
+        ok = await until(T[mv], function (d) {
+          var pts = d.landmarks.positions, yaw = pose(pts), dp = pitch(pts) - base;
+          if (mv === "left") return yaw > 0.17 && Math.abs(dp) < 0.10;
+          if (mv === "right") return yaw < -0.17 && Math.abs(dp) < 0.10;
+          if (mv === "up") return dp < -0.07 && Math.abs(yaw) < 0.2;
+          return dp > 0.07 && Math.abs(yaw) < 0.2;
+        }, 350, 8000);
         if (ok) { say(T.ok, true); await wait(350); }
       }
+      relaxY = false;
       if (ok) {
-        mark(3); say(T.straight, false, true);
-        ok = await until(T.straight, function (d) { return Math.abs(pose(d.landmarks.positions)) < 0.10; }, 600, 15000);
+        mark(5); say(T.straight, false, true);
+        ok = await until(T.straight, function (d) {
+          var pts = d.landmarks.positions;
+          return Math.abs(pose(pts)) < 0.10 && Math.abs(pitch(pts) - base) < 0.05;
+        }, 600, 15000);
       }
       if (!ok || !running) { running = false; clearTimeout(timer); say(T.retry, false, true); stopCam(); startBtn.style.display = ""; startBtn.disabled = false; startBtn.textContent = T.start; stage.classList.remove("live"); return; }
       say(T.hold, true, true);
@@ -206,7 +236,7 @@
       inData.value = best; inPat.value = JSON.stringify(pats);
       preview.src = best; preview.style.display = "block"; stage.style.display = "none"; retakeBtn.style.display = "";
       stopCam(); running = false;
-      say(T.done, true, true); mark(4);
+      say(T.done, true, true); mark(6);
       root.classList.add("pw-done");
     }
     function snap() {

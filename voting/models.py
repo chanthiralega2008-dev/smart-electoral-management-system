@@ -158,6 +158,7 @@ class Voter(models.Model):
     photo_election = models.ForeignKey("Election", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     photo_uploaded_at = models.DateTimeField(null=True, blank=True)
     photo_note = models.CharField(max_length=200, blank=True)
+    aadhaar_check = models.JSONField(default=dict, blank=True)   # filled from the browser check of the Aadhaar card
 
     class Meta:
         ordering = ["voter_id"]

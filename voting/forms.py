@@ -138,7 +138,16 @@ class ExistingVoterRegisterForm(BootstrapMixin, forms.Form):
     voter_id = forms.RegexField(regex=r"^[A-Za-z0-9/-]{6,20}$", label="Your existing Voter ID",
                                 error_messages={"invalid": "Enter your Voter ID (6 to 20 letters or digits)."})
     name = forms.CharField(max_length=80, label="Full name")
+    date_of_birth = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}), label="Date of birth")
     aadhaar_card = forms.FileField(label="Aadhaar card")
+    tenth_marksheet = forms.FileField(label="10th mark sheet")
+    twelfth_marksheet = forms.FileField(label="12th mark sheet")
+    phone = forms.RegexField(regex=r"^\d{10}$", label="Mobile number (10 digits)",
+                             error_messages={"invalid": "Enter a 10-digit mobile number."})
+    email = forms.EmailField(label="Email (notifications are sent here)")
+    address = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}))
+    pincode = forms.RegexField(regex=r"^\d{6}$", label="PIN code",
+                               error_messages={"invalid": "Enter the 6-digit PIN code of your address."})
     constituency = forms.ModelChoiceField(queryset=Constituency.objects.select_related("district"), label="Constituency")
     booth = forms.ModelChoiceField(queryset=Booth.objects.select_related("district", "constituency"), label="Booth")
     photo_data = forms.CharField(required=False, widget=forms.HiddenInput)
@@ -150,6 +159,19 @@ class ExistingVoterRegisterForm(BootstrapMixin, forms.Form):
         super().__init__(*args, **kwargs)
         self.fields["booth"].label_from_instance = lambda b: f"{b.name} - {b.constituency or b.district.name}"
         self._style()
+
+    def clean_date_of_birth(self):
+        dob = self.cleaned_data["date_of_birth"]
+        election = get_active_election()
+        day = election.vote_date if election else timezone.localdate()
+        if dob > timezone.localdate():
+            raise forms.ValidationError("Date of birth cannot be in the future.")
+        age = day.year - dob.year - ((day.month, day.day) < (dob.month, dob.day))
+        if age < 18:
+            raise forms.ValidationError(
+                f"You must be 18 or older on the election date ({day:%d-%m-%Y}). You will be {age}."
+            )
+        return dob
 
     def clean_voter_id(self):
         vid = self.cleaned_data["voter_id"].strip().upper()
@@ -173,10 +195,12 @@ class ExistingVoterRegisterForm(BootstrapMixin, forms.Form):
 
     def save(self):
         d = self.cleaned_data
-        user = User.objects.create_user(username=d["voter_id"], password=d["password1"])
+        user = User.objects.create_user(username=d["voter_id"], email=d["email"], password=d["password1"])
         voter = Voter.objects.create(
-            user=user, voter_id=d["voter_id"], name=d["name"], phone="", address="",
+            user=user, voter_id=d["voter_id"], name=d["name"], phone=d["phone"], address=d["address"],
+            date_of_birth=d["date_of_birth"], pincode=d["pincode"],
             constituency=d["constituency"], booth=d["booth"], aadhaar_card=d["aadhaar_card"],
+            tenth_marksheet=d["tenth_marksheet"], twelfth_marksheet=d["twelfth_marksheet"],
             registration_status="pending", registration_type="existing",
         )
         _attach_photo(voter, d)

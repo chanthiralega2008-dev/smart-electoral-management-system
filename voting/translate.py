@@ -274,6 +274,8 @@ DICT = {
     "The photo is too large. Please use a photo under 2 MB.": "புகைப்படம் மிகப் பெரியது. 2 MB-க்குள் உள்ள புகைப்படத்தைப் பயன்படுத்தவும்.",
     "Please use a JPG or PNG photo.": "JPG அல்லது PNG புகைப்படத்தைப் பயன்படுத்தவும்.",
     "Please take or choose a photo.": "புகைப்படம் எடுக்கவும் அல்லது தேர்ந்தெடுக்கவும்.",
+    "Contact and address": "தொடர்பு மற்றும் முகவரி",
+    "Documents": "ஆவணங்கள்",
     "Super admin login": "சூப்பர் அட்மின் உள்நுழைவு",
     "Voter card": "வாக்காளர் அட்டை",
     "Applied": "விண்ணப்பம்",

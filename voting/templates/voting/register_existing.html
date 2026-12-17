@@ -16,7 +16,26 @@
         <div class="fp-grid">
           {% include "voting/_regfield.html" with f=form.voter_id %}
           {% include "voting/_regfield.html" with f=form.name %}
-          {% include "voting/_regfield.html" with f=form.aadhaar_card extra="fp-full" %}
+          {% include "voting/_regfield.html" with f=form.date_of_birth %}
+        </div>
+      </section>
+
+      <section class="fp-sec">
+        <h3 class="fp-h"><i class="bi bi-telephone"></i>Contact and address</h3>
+        <div class="fp-grid">
+          {% include "voting/_regfield.html" with f=form.phone %}
+          {% include "voting/_regfield.html" with f=form.email %}
+          {% include "voting/_regfield.html" with f=form.address %}
+          {% include "voting/_regfield.html" with f=form.pincode %}
+        </div>
+      </section>
+
+      <section class="fp-sec">
+        <h3 class="fp-h"><i class="bi bi-file-earmark-text"></i>Documents</h3>
+        <div class="fp-grid">
+          {% include "voting/_regfield.html" with f=form.aadhaar_card %}
+          {% include "voting/_regfield.html" with f=form.tenth_marksheet %}
+          {% include "voting/_regfield.html" with f=form.twelfth_marksheet %}
         </div>
       </section>
 

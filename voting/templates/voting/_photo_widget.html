@@ -4,7 +4,7 @@
     <div><b>Your photo</b><small>Needed to check your face at the booth</small></div>
     <button type="button" class="pw-voice">Voice</button>
   </div>
-  <ol class="pw-steps"><li>Look straight</li><li>Turn one side</li><li>Turn other side</li><li>Hold still</li></ol>
+  <ol class="pw-steps"></ol>
   <div class="pw-stage"><video class="pw-video" playsinline muted></video><canvas class="pw-canvas"></canvas></div>
   <img class="pw-preview" alt="Your photo">
   <div class="pw-msg" aria-live="polite"></div>
@@ -17,4 +17,5 @@
   <input type="hidden" name="face_patterns" class="pw-pat">
 </div>
 <link href="{% static 'voting/photo.css' %}" rel="stylesheet">
-<script src="{% static 'voting/photo.js' %}?v=2" defer></script>
+<script src="{% static 'voting/photo.js' %}?v=3" defer></script>
+<script src="{% static 'voting/aadhaar_check.js' %}?v=1" defer></script>

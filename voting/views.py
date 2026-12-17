@@ -68,6 +68,9 @@ def register(request):
     form = RegisterForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
         voter = form.save()
+        from .aadhaarcheck import attach
+
+        attach(voter, request.POST.get("aadhaar_check", ""))
         from .services import notify
 
         notify(voter, f"Registration received. Your Voter ID is {voter.voter_id}. Use it with your password to log in.")
@@ -88,6 +91,9 @@ def register_existing(request):
     form = ExistingVoterRegisterForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
         voter = form.save()
+        from .aadhaarcheck import attach
+
+        attach(voter, request.POST.get("aadhaar_check", ""))
         from .services import notify
 
         notify(voter, f"Registration received. Your Voter ID is {voter.voter_id}. Use it with your password to log in.")

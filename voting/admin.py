@@ -77,13 +77,13 @@ class VoterAdmin(admin.ModelAdmin):
     form = VoterAdminForm
     list_display = [
         "voter_id", "name", "phone", "constituency", "booth", "date_of_birth", "age_on_election",
-        "aadhaar_link", "tenth_link", "twelfth_link", "registration_type", "registration_status", "photo_badge", "system_check", "rfid_uid",
+        "aadhaar_link", "tenth_link", "twelfth_link", "registration_type", "registration_status", "photo_badge", "aadhaar_badge", "system_check", "rfid_uid",
     ]
     list_filter = ["registration_status", "photo_status", "constituency__district", "constituency"]
     search_fields = ["voter_id", "name", "phone", "rfid_uid"]
     actions = ["approve_registrations", "reject_registrations", "approve_photos", "reject_photos"]
-    exclude = ["face_patterns"]
-    readonly_fields = ["photo_preview"]
+    exclude = ["face_patterns", "aadhaar_check"]
+    readonly_fields = ["photo_preview", "aadhaar_report"]
 
     def save_model(self, request, obj, form, change):
         was = Voter.objects.filter(pk=obj.pk).values_list("registration_status", flat=True).first() if change else None
@@ -126,6 +126,28 @@ class VoterAdmin(admin.ModelAdmin):
     @admin.display(description="12th")
     def twelfth_link(self, obj):
         return self._link(obj.twelfth_marksheet, "View")
+
+    @admin.display(description="Aadhaar check")
+    def aadhaar_badge(self, obj):
+        from .aadhaarcheck import short
+
+        word = short(obj.aadhaar_check)
+        if word == "none":
+            return "-"
+        color, text = ("#1f7a3d", "Matches") if word == "ok" else ("#b03a2e", "Check")
+        return format_html('<span style="color:{};font-weight:600">{}</span>', color, text)
+
+    @admin.display(description="Aadhaar check (read by the voter's browser)")
+    def aadhaar_report(self, obj):
+        from django.utils.html import format_html_join
+
+        from .aadhaarcheck import lines
+
+        ls = lines(obj.aadhaar_check)
+        if not ls:
+            return "Not available (the voter's browser could not read the card). Check the Aadhaar by eye."
+        return format_html_join("", '<div style="color:{}">{} {}</div>',
+                                (("#1f7a3d" if ok else "#b03a2e", "\u2713" if ok else "\u26A0", t) for t, ok in ls))
 
     @admin.display(description="Photo")
     def photo_badge(self, obj):

@@ -209,7 +209,10 @@ class QuotaAndRulesTests(BaseCase):
         from .models import Booth
         booth = Booth.objects.create(name="EX B1", district=self.madurai, constituency=self.mad_c)
         data = {"voter_id": "tn/12/345678", "name": "Old Voter", "constituency": self.mad_c.pk, "booth": booth.pk,
-                "password1": "pw12345", "password2": "pw12345", "aadhaar_card": proof()}
+                "password1": "pw12345", "password2": "pw12345", "aadhaar_card": proof(),
+                "tenth_marksheet": proof(), "twelfth_marksheet": proof(), "date_of_birth": "1990-01-01",
+                "phone": "9876543210", "email": "old@example.com", "address": "12 Test Street, Madurai",
+                "pincode": "625001"}
         data.update(extra)
         return data, booth
 
@@ -238,6 +241,24 @@ class QuotaAndRulesTests(BaseCase):
         data2["aadhaar_card"] = proof()
         self.assertEqual(self.client.post(reverse("register_existing"), data2).status_code, 200)
         self.assertFalse(Voter.objects.filter(voter_id="TN9999999").exists())
+
+    def test_existing_voter_gives_all_details(self):
+        data, booth = self._existing_data()
+        self.client.post(reverse("register_existing"), data)
+        voter = Voter.objects.get(voter_id="TN/12/345678")
+        self.assertEqual((voter.phone, voter.address), ("9876543210", "12 Test Street, Madurai"))
+        self.assertEqual(str(voter.date_of_birth), "1990-01-01")
+        self.assertEqual(voter.user.email, "old@example.com")
+        self.assertTrue(voter.tenth_marksheet and voter.twelfth_marksheet)
+        bad, _ = self._existing_data(voter_id="TN1111111", phone="123", date_of_birth="2015-01-01")
+        resp = self.client.post(reverse("register_existing"), bad)
+        self.assertContains(resp, "10-digit mobile number")
+        self.assertContains(resp, "You must be 18 or older")
+        self.assertFalse(Voter.objects.filter(voter_id="TN1111111").exists())
+        missing, _ = self._existing_data(voter_id="TN2222222")
+        del missing["tenth_marksheet"]
+        self.assertEqual(self.client.post(reverse("register_existing"), missing).status_code, 200)
+        self.assertFalse(Voter.objects.filter(voter_id="TN2222222").exists())
 
     def test_header_and_login_link_to_existing_voter_register(self):
         self.assertContains(self.client.get(reverse("home")), reverse("register_existing"))   # header button

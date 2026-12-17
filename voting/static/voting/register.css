@@ -34,3 +34,10 @@ html[lang="ta"] .fp-h { letter-spacing: 0; text-transform: none; font-size: .95r
   .fp-grid { grid-template-columns: 1fr; }
   .fp-actions .btn-primary { width: 100%; }
 }
+
+/* fit-content cards */
+@media (min-width: 992px) {
+  .fp-sec { height: auto; }
+  .fp-form > .fp-sec:has(.pw) { grid-column: 1 / -1; }
+  .fp-form > .fp-sec:has(.pw) .pw { max-width: 560px; margin: 0 auto; }
+}

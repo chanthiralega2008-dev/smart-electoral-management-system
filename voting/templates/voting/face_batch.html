@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Face patterns for imported voters</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#fbf3ea;color:#3b2a20;margin:0;padding:24px}
+h1{color:#a0522d;margin:0 0 6px}.box{max-width:760px;margin:auto}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden}
+td,th{padding:8px 10px;border-bottom:1px solid #ead9c6;text-align:left}th{background:#a0522d;color:#fff}
+img{height:46px;border-radius:6px}.ok{color:#1f7a3d;font-weight:600}.bad{color:#b03a2e;font-weight:600}
+#bar{height:10px;background:#ead9c6;border-radius:6px;margin:12px 0}#bar i{display:block;height:100%;width:0;background:#a0522d;border-radius:6px}
+</style></head><body><div class="box">
+<h1>Face patterns for imported voters</h1>
+<p id="msg">Loading the face model...</p>
+<div id="bar"><i></i></div>
+{% csrf_token %}
+<table><thead><tr><th>Voter ID</th><th>Name</th><th>Photo</th><th>Result</th></tr></thead><tbody id="rows"></tbody></table>
+<p><a href="/admin/voting/voter/">Back to voters</a></p>
+{{ items|json_script:"items" }}
+</div>
+<script>
+(function () {
+  var items = JSON.parse(document.getElementById("items").textContent);
+  var CDN = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/";
+  var msg = document.getElementById("msg"), rows = document.getElementById("rows"), bar = document.querySelector("#bar i");
+  var csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+  if (!items.length) { msg.textContent = "Nothing to do. Every photo already has a face pattern."; return; }
+  items.forEach(function (it) {
+    var tr = document.createElement("tr");
+    tr.innerHTML = "<td></td><td></td><td><img></td><td class='r'>waiting</td>";
+    tr.children[0].textContent = it.voter_id; tr.children[1].textContent = it.name;
+    tr.querySelector("img").src = it.url; it.row = tr; rows.appendChild(tr);
+  });
+  function load(src) {
+    return new Promise(function (ok, bad) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = bad; i.src = src; });
+  }
+  function result(it, text, good) { var c = it.row.querySelector(".r"); c.textContent = text; c.className = "r " + (good ? "ok" : "bad"); }
+  var s = document.createElement("script");
+  s.src = CDN + "dist/face-api.js";
+  s.onerror = function () { msg.textContent = "Could not load face-api (internet needed)."; };
+  s.onload = async function () {
+    try {
+      var M = CDN + "model/";
+      await Promise.all([faceapi.nets.ssdMobilenetv1.loadFromUri(M), faceapi.nets.faceLandmark68Net.loadFromUri(M), faceapi.nets.faceRecognitionNet.loadFromUri(M)]);
+    } catch (e) { msg.textContent = "Could not load the face model."; return; }
+    var opt = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }), done = 0, fail = 0;
+    for (var k = 0; k < items.length; k++) {
+      var it = items[k];
+      msg.textContent = "Working: " + (k + 1) + " / " + items.length;
+      try {
+        var img = await load(it.url);
+        var r = await faceapi.detectSingleFace(img, opt).withFaceLandmarks().withFaceDescriptor();
+        if (!r) { result(it, "No face found - use a clearer photo", false); fail++; }
+        else {
+          var res = await fetch("/face-batch/save/", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+            body: JSON.stringify({ id: it.id, pattern: Array.prototype.slice.call(r.descriptor) }) });
+          var j = await res.json();
+          if (j.ok) { result(it, j.duplicates && j.duplicates.length ? "OK (duplicate of " + j.duplicates.join(", ") + "?)" : "OK", true); done++; }
+          else { result(it, "Save failed", false); fail++; }
+        }
+      } catch (e) { result(it, "Error", false); fail++; }
+      bar.style.width = Math.round((k + 1) * 100 / items.length) + "%";
+    }
+    msg.textContent = "Finished. OK: " + done + ", problems: " + fail + ".";
+  };
+  document.head.appendChild(s);
+})();
+</script></body></html>

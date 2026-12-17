@@ -2,7 +2,7 @@ from django.views.generic import TemplateView
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from . import api, superadmin, translate, views
+from . import api, face_batch, superadmin, translate, views
 from .forms import VoterLoginForm
 
 urlpatterns = [
@@ -16,6 +16,8 @@ urlpatterns = [
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("dashboard/", views.dashboard, name="dashboard"),
     path("photo/", views.photo_upload, name="photo_upload"),
+    path("face-batch/", face_batch.face_batch, name="face_batch"),
+    path("face-batch/save/", face_batch.face_batch_save, name="face_batch_save"),
     path("request/change/", views.change_request_new, name="change_request_new"),
     path("request/complaint/", views.complaint_new, name="complaint_new"),
     path("request/outstation/", views.temp_request_new, name="temp_request_new"),
