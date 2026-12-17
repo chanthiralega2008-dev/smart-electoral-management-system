@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Booth face check</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#fbf3ea;color:#3b2a20;margin:0;padding:18px}
+h1{color:#a0522d;margin:0 0 4px;font-size:24px}.sub{margin:0 0 14px;color:#7a6455}
+.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+select,input,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid #d9c3ab;background:#fff}
+button{background:#a0522d;color:#fff;border-color:#a0522d;cursor:pointer}button:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:980px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid #ead9c6;border-radius:14px;padding:14px}
+video{width:100%;border-radius:10px;background:#222;transform:scaleX(-1)}
+.ph{width:100%;max-height:300px;object-fit:contain;border-radius:10px;background:#f4e8da}
+#state{font-size:20px;font-weight:700;margin:10px 0}
+.ok{color:#1f7a3d}.bad{color:#b03a2e}.wait{color:#a0522d}
+.small{color:#7a6455;font-size:14px}#ov{margin-top:12px;display:none}
+</style></head><body>
+<h1>Booth face check</h1>
+<p class="sub">Keep this page open on the booth laptop. Open it as <b>http://localhost:8000/face-verify/</b> so the camera is allowed.</p>
+<div class="top"><label>Booth <select id="booth"></select></label><span id="msg" class="small">Loading the face model...</span></div>
+{% csrf_token %}
+<div class="grid">
+  <div class="card"><b>Live camera</b><video id="cam" autoplay muted playsinline></video></div>
+  <div class="card"><b>Voter on the card</b>
+    <div id="who" class="small">No card scanned yet.</div>
+    <img id="photo" class="ph" alt="" style="display:none">
+    <div id="state" class="wait">Waiting for a card scan</div>
+    <div id="detail" class="small"></div>
+    <div id="ov">
+      <div class="small">Staff only. The voter cannot be matched, but the officer is sure of the identity:</div>
+      <input id="reason" placeholder="Reason (will be logged)" style="width:70%">
+      <button id="ovbtn" type="button">Let this voter pass</button>
+    </div>
+  </div>
+</div>
+{{ booths|json_script:"booths" }}
+<script>
+(function () {
+  var booths = JSON.parse(document.getElementById("booths").textContent);
+  var FRAMES = {{ frames }};
+  var CDN = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/";
+  var csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+  var $ = function (id) { return document.getElementById(id); };
+  var sel = $("booth"), msg = $("msg"), cam = $("cam");
+  var working = null;           // id of the check being handled
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function post(url, body) {
+    return fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": csrf }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); });
+  }
+  function setState(text, cls) { $("state").textContent = text; $("state").className = cls || "wait"; }
+
+  booths.forEach(function (b) { var o = document.createElement("option"); o.value = b.id; o.textContent = b.name; sel.appendChild(o); });
+  try { var saved = localStorage.getItem("faceBooth"); if (saved) sel.value = saved; } catch (e) {}
+  sel.onchange = function () { try { localStorage.setItem("faceBooth", sel.value); } catch (e) {} };
+
+  async function grab(opt) {
+    var out = [], tries = 0;
+    while (out.length < FRAMES && tries < 14) {
+      tries++;
+      var r = await faceapi.detectSingleFace(cam, opt).withFaceLandmarks().withFaceDescriptor();
+      if (r) out.push(Array.prototype.slice.call(r.descriptor));
+      await sleep(250);
+    }
+    return out.length === FRAMES ? out : null;
+  }
+  async function stillPending(id) {
+    var r = await fetch("/face-verify/pending/?booth=" + sel.value).then(function (x) { return x.json(); });
+    return !!(r.pending && r.pending.id === id);
+  }
+
+  async function handle(p, opt) {
+    working = p.id;
+    $("who").textContent = p.voter_id + " - " + p.name;
+    if (p.photo) { $("photo").src = p.photo; $("photo").style.display = "block"; } else { $("photo").style.display = "none"; }
+    $("ov").style.display = "block"; $("ov").dataset.id = p.id; $("reason").value = "";
+    $("detail").textContent = "";
+    while (working === p.id) {
+      setState("Look straight at the camera", "wait");
+      var frames = await grab(opt);
+      if (working !== p.id || !(await stillPending(p.id))) break;     // staff override, new scan or timeout
+      if (!frames) { setState("No clear face. Come closer, look at the camera", "bad"); await sleep(800); continue; }
+      var res = await post("/face-verify/submit/", { check_id: p.id, frames: frames });
+      if (!res.ok) { setState("Error. Scan the card again", "bad"); break; }
+      $("detail").textContent = "Frames matched: " + res.matched + " of " + res.frames + "  (try " + res.attempts + " of " + res.max_tries + ")";
+      if (res.status === "match") { setState("FACE MATCHED - voter can choose", "ok"); break; }
+      if (res.status === "fail") { setState("FACE NOT MATCHED", "bad"); break; }
+      setState("Not matched yet, trying again...", "bad");
+      await sleep(600);
+    }
+    if (working === p.id) working = null;
+    pause = Date.now() + 4000;       // show the result for a few seconds
+    setTimeout(function () {
+      if (!working) { $("ov").style.display = "none"; $("who").textContent = "No card scanned yet."; $("photo").style.display = "none"; setState("Waiting for a card scan", "wait"); $("detail").textContent = ""; }
+    }, 4000);
+  }
+
+  $("ovbtn").onclick = async function () {
+    var id = parseInt($("ov").dataset.id, 10), reason = $("reason").value.trim();
+    if (reason.length < 5) { $("detail").textContent = "Type a reason (at least 5 letters)."; return; }
+    var res = await post("/face-verify/override/", { check_id: id, reason: reason });
+    if (res.ok) { setState("PASSED BY STAFF - voter can choose", "ok"); $("detail").textContent = "Logged: " + reason; working = null; }
+    else { $("detail").textContent = res.error || "Could not save."; }
+  };
+
+  var pause = 0;
+  var s = document.createElement("script");
+  s.src = CDN + "dist/face-api.js";
+  s.onerror = function () { msg.textContent = "Could not load face-api (internet needed)."; };
+  s.onload = async function () {
+    try {
+      var M = CDN + "model/";
+      await Promise.all([faceapi.nets.ssdMobilenetv1.loadFromUri(M), faceapi.nets.faceLandmark68Net.loadFromUri(M), faceapi.nets.faceRecognitionNet.loadFromUri(M)]);
+    } catch (e) { msg.textContent = "Could not load the face model."; return; }
+    try {
+      cam.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
+    } catch (e) { msg.textContent = "Camera blocked. Open http://localhost:8000/face-verify/ and press Allow."; return; }
+    msg.textContent = "Ready. Waiting for card scans.";
+    var opt = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 });
+    while (true) {
+      try {
+        if (!working && Date.now() > pause) {
+          var r = await fetch("/face-verify/pending/?booth=" + sel.value).then(function (x) { return x.json(); });
+          if (r.pending) await handle(r.pending, opt);
+        }
+      } catch (e) { msg.textContent = "Server not reachable..."; }
+      await sleep(1200);
+    }
+  };
+  document.head.appendChild(s);
+})();
+</script></body></html>

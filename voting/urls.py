@@ -2,7 +2,7 @@ from django.views.generic import TemplateView
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from . import api, face_batch, superadmin, translate, views
+from . import api, face_batch, face_verify, superadmin, translate, views
 from .forms import VoterLoginForm
 
 urlpatterns = [
@@ -27,4 +27,9 @@ urlpatterns = [
     path("lang/<str:code>/", translate.set_language, name="set_language"),
     path("api/scan/", api.scan, name="api_scan"),
     path("api/vote/", api.vote, name="api_vote"),
+    path("api/face_status/", api.face_status, name="api_face_status"),
+    path("face-verify/", face_verify.page, name="face_verify"),
+    path("face-verify/pending/", face_verify.pending, name="face_verify_pending"),
+    path("face-verify/submit/", face_verify.submit, name="face_verify_submit"),
+    path("face-verify/override/", face_verify.override, name="face_verify_override"),
 ]

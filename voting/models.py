@@ -470,3 +470,30 @@ class AdminActivity(models.Model):
 
     def __str__(self):
         return f"{self.username}: {self.action} {self.target}"
+
+
+class FaceCheck(models.Model):
+    """Face check of a voter at a booth: the booth laptop compares the live face with the stored pattern."""
+
+    STATUS = [
+        ("pending", "Waiting for the face"),
+        ("match", "Face matched"),
+        ("fail", "Face did not match"),
+        ("override", "Passed by staff"),
+    ]
+    booth = models.ForeignKey(Booth, on_delete=models.CASCADE, related_name="face_checks")
+    voter = models.ForeignKey(Voter, on_delete=models.CASCADE, related_name="face_checks")
+    status = models.CharField(max_length=10, choices=STATUS, default="pending")
+    distance = models.FloatField(null=True, blank=True)
+    matched_frames = models.PositiveSmallIntegerField(default=0)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    note = models.CharField(max_length=200, blank=True)
+    decided_by = models.CharField(max_length=150, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.voter.voter_id} at {self.booth}: {self.status}"
